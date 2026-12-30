@@ -1,0 +1,76 @@
+name: Nightly
+on:
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: cloudwu/soluna
+          ref: dd6bd83bcd5abd321475b2fce1d5e482106445a8
+          path: engine
+          persist-credentials: false
+      - name: Prepare Android game
+        run: |
+          project=engine/test/android/sample
+          mv "$project/package" "$RUNNER_TEMP/sample-package"
+          mkdir "$project/package"
+          cp -r main.game main.lua game.lua art LICENSE "$project/package/"
+          cp engine/LICENSE "$project/package/LICENSE.soluna"
+          sed -i 's/org.soluna.demo/cc.hanxi.solunasnake/;s/android:label="Soluna"/android:label="Pebble Snake"/' "$project/AndroidManifest.xml"
+      - uses: ./engine/.github/actions/soluna
+        id: android
+        with:
+          soluna_path: engine
+          target: android
+      - name: Verify Android and package desktop and Web
+        env:
+          APK: ${{ steps.android.outputs.SOLUNA_PATH }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nightly
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nightly
+          path: dist
+      - name: Publish rolling nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          notes="Game $GITHUB_SHA · $(date -u +%F) UTC. Android uses a temporary debug signature. See README for installation."
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release upload nightly * --clobber
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/nightly" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release edit nightly --notes "$notes" --prerelease
+          else
+            gh release create nightly * --title Nightly --prerelease --target "$GITHUB_SHA" --notes "$notes"
+          fi
