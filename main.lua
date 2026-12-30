@@ -14,7 +14,7 @@ local function toggle()
     g.toggle()
     sound("tap")
 end
-local names={"base","bead","beadShade","eye","fruit","fruitShade","stick","stickShade","play","pause","retry"}
+local names={"base","bead","beadShade","eye","fruit","fruitShade","play","pause","retry"}
 names[#names+1]="glow"
 for i=0,12 do names[#names+1]="silk"..i end
 for i=0,9 do names[#names+1]=tostring(i) end
@@ -42,6 +42,40 @@ for i=1,#shade,4 do
 end
 padded[#padded+1]={filename="@shadow",content=table.concat(pixels),w=w,h=h}
 assets[#assets+1]={name="shadow",filename="@shadow",x=-.5,y=-.5}
+-- Flat annular thumb pad. Leave the middle transparent so the well
+-- remains stationary while the rim and its cast shadow move together.
+local function texture(name,size,pixel)
+    local rows={}
+    for y=1,size do
+        local row={}
+        for x=1,size do
+            row[x]=pixel(x-(size+1)/2,y-(size+1)/2)
+        end
+        rows[y]=table.concat(row)
+    end
+    padded[#padded+1]={filename="@"..name,content=table.concat(rows),w=size,h=size}
+    assets[#assets+1]={name=name,filename="@"..name,x=-.5,y=-.5}
+end
+local function byte(x)
+    return math.min(255,math.max(0,math.floor(x+.5)))
+end
+texture("padShadow",224,function(x,y)
+    local d=math.sqrt((x-7)^2+(y-10)^2)
+    local a=108*math.exp(-.5*((d-59)/13)^2)
+    return string.char(49,67,102,byte(a))
+end)
+texture("pad",156,function(x,y)
+    local r=math.sqrt(x*x+y*y)
+    local edge=math.min(73-r,r-46)
+    local light=-(x*.6+y*.8)/73
+    local bevel=light*(r>59 and 32 or -32)*math.exp(-math.abs(edge)/1.4)
+    local tint=light*13+bevel
+    return string.char(byte(230+tint),byte(235+tint),byte(244+tint),byte(255*(edge+.5)))
+end)
+texture("direction",24,function(x,y)
+    local edge=math.min(x+6.5,7.5-x-1.42*math.abs(y))
+    return string.char(255,122,72,byte(255*(edge+.5)))
+end)
 soluna.preload(padded)
 local sprites=soluna.load_sprites(assets)
 local scale,left,top
@@ -79,7 +113,7 @@ function cb.touch_moved(x,y)
     if not dragging then return end
     x,y=(x-left)/scale-582,(y-top)/scale-894
     local r=math.sqrt(x*x+y*y)
-    local k=math.min(1,50/math.max(1,r))
+    local k=math.min(1,20/math.max(1,r))
     sx,sy=x*k,y*k
     axis=g.axis(x,y,axis)
     if not axis then stickX,stickY=nil,nil; return end
@@ -237,8 +271,13 @@ function cb.frame()
     end
     digits(score,133,899,1)
     digits(g.best,228,986,.27)
-    draw("stickShade",582+sx,894+sy)
-    draw("stick",582+sx,894+sy)
+    if stickX then
+        batch:layer(1,math.atan(stickY,stickX),582+102*stickX,894+102*stickY)
+        batch:add(sprites.direction)
+        batch:layer()
+    end
+    draw("padShadow",582+sx,894+sy)
+    draw("pad",582+sx,894+sy)
     if g.food then
         local x,y=92+44*g.food[1],174+44*g.food[2]
         local size=g.death and clamp(1-g.death*5) or 1
