@@ -5,14 +5,28 @@
 <meta name="theme-color" content="#e5eaf2">
 <title>Pebble · Soluna</title>
 <style>
-body{margin:0;display:grid;place-content:center;height:100dvh;background:#e5eaf2}
-canvas{width:min(100vw,72.727dvh)!important;height:min(137.5vw,100dvh)!important;touch-action:none;outline:none;
+body{
+  --space:calc(100dvh - 48px - env(safe-area-inset-bottom, 0px));
+  margin:0;display:grid;place-items:center;grid-template-rows:var(--space) 48px;
+  background:#e5eaf2;
+}
+footer a{
+  display:flex;align-items:center;gap:6px;padding:0 14px;height:44px;
+  font:500 14px system-ui,sans-serif;color:#50637e;text-decoration:none;
+}
+footer a:hover,footer a:focus-visible{color:#263c59;text-decoration:underline}
+canvas{width:min(100vw,var(--space) * 8 / 11)!important;height:min(137.5vw,var(--space))!important;touch-action:none;outline:none;
   --fade:linear-gradient(to bottom,transparent .4%,#000 3%,#000 96%,transparent 99.6%);
   -webkit-mask-image:var(--fade);
   mask-image:var(--fade);
 }
 </style>
 <canvas id="canvas" width="480" height="660" tabindex="0"></canvas>
+<footer>
+  <a href="https://github.com/hanxi/soluna-snake" target="_blank" rel="noopener noreferrer">
+    GitHub · hanxi/soluna-snake <span aria-hidden="true">↗</span>
+  </a>
+</footer>
 <output style="position:fixed;top:45%;width:100%;text-align:center;color:#385074">正在加载 Soluna…</output>
 <script type="module">
 const status = document.querySelector("output")
