@@ -24,8 +24,11 @@ cb.window_resize(args.width,args.height)
 
 local keys={[262]={1,0},[263]={-1,0},[264]={0,1},[265]={0,-1}}
 keys[87],keys[65],keys[83],keys[68]=keys[265],keys[263],keys[264],keys[262]
+local held={}
 function cb.key(k,state)
-    if state~=1 then return end
+    if state~=1 then held[k]=nil; return end
+    if held[k] then return end
+    held[k]=true
     if keys[k] then g.turn(table.unpack(keys[k]))
     elseif k==32 or k==257 then g.toggle()
     elseif k==82 then g.reset() end
@@ -33,25 +36,43 @@ end
 
 local dragging,mx,my=false,0,0
 local sx,sy=0,0
+local axis,stickX,stickY,swipeX,swipeY
 function cb.touch_moved(x,y)
+    if swipeX then
+        local dx,dy=(x-swipeX)/scale,(y-swipeY)/scale
+        if math.max(math.abs(dx),math.abs(dy))>=32 then
+            if math.abs(dx)>math.abs(dy) then g.turn(dx>0 and 1 or -1,0)
+            else g.turn(0,dy>0 and 1 or -1) end
+            swipeX,swipeY=x,y
+        end
+        return
+    end
     if not dragging then return end
     x,y=(x-left)/scale-582,(y-top)/scale-894
     local r=math.sqrt(x*x+y*y)
     local k=math.min(1,50/math.max(1,r))
     sx,sy=x*k,y*k
-    if r<15 then return end
-    if math.abs(x)>math.abs(y) then g.turn(x>0 and 1 or -1,0)
-    else g.turn(0,y>0 and 1 or -1) end
+    axis=g.axis(x,y,axis)
+    if not axis then stickX,stickY=nil,nil; return end
+    local dx=axis=="x" and (x>0 and 1 or -1) or 0
+    local dy=axis=="y" and (y>0 and 1 or -1) or 0
+    if dx==stickX and dy==stickY then return end
+    stickX,stickY=dx,dy
+    g.steer(dx,dy)
 end
 function cb.touch_begin(x,y)
     local u,v=(x-left)/scale,(y-top)/scale
     if (u-668)^2+(v-94)^2<52^2 then g.toggle()
+    elseif u>66 and u<734 and v>148 and v<728 then swipeX,swipeY=x,y
     elseif (u-582)^2+(v-894)^2<145^2 then
         dragging=true
         cb.touch_moved(x,y)
     end
 end
-function cb.touch_end() dragging=false end
+function cb.touch_end()
+    dragging=false
+    axis,stickX,stickY,swipeX,swipeY=nil,nil,nil,nil,nil
+end
 cb.touch_cancelled=cb.touch_end
 function cb.mouse_move(x,y)
     mx,my=x,y

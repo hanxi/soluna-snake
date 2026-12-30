@@ -9,7 +9,27 @@ end
 
 function g.toggle()
     if g.state == "over" or g.state == "won" then g.reset() end
+    if g.state=="ready" then g.phase=1 end
+    if g.state=="run" then g.turns={} end
     g.state = g.state == "run" and "paused" or "run"
+end
+
+-- A continuous stick reports intent, while discrete keys can queue two corners.
+function g.steer(x,y)
+    if g.state=="paused" or g.state=="over" or g.state=="won" then return end
+    if x*g.dx+y*g.dy==-1 then return end
+    g.turns={}
+    g.turn(x,y)
+end
+
+function g.axis(x,y,axis)
+    local r2=x*x+y*y
+    if r2<10*10 then return nil end
+    if r2<19*19 then return axis end
+    local ax,ay=math.abs(x),math.abs(y)
+    if axis=="x" and ay<ax*1.32 then return axis end
+    if axis=="y" and ax<ay*1.32 then return axis end
+    return ax>ay and "x" or "y"
 end
 
 function g.turn(x,y)
