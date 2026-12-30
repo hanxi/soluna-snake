@@ -10,10 +10,22 @@ local names={"base","bead","beadShade","eye","fruit","fruitShade","stick","stick
 names[#names+1]="glow"
 for i=0,12 do names[#names+1]="silk"..i end
 for i=0,9 do names[#names+1]=tostring(i) end
+local image=require "soluna.image"
+local padded={}
 local assets={}
 for i,n in ipairs(names) do
-    assets[i]={name=n,filename="art/"..n..".png",x=-0.5,y=-0.5}
+    local path="art/"..n..".png"
+    if n:match("^silk") then
+        local data,w,h=image.load(assert(file.load(path)))
+        -- Keep the transparent sampling margin when Soluna crops the atlas.
+        -- Two opposite corner pixels at 1/255 alpha preserve the full bounds.
+        data=data:sub(1,3).."\1"..data:sub(5,-2).."\1"
+        path="@"..n
+        padded[#padded+1]={filename=path,content=data,w=w,h=h}
+    end
+    assets[i]={name=n,filename=path,x=-0.5,y=-0.5}
 end
+soluna.preload(padded)
 local sprites=soluna.load_sprites(assets)
 local scale,left,top
 function cb.window_resize(w,h)

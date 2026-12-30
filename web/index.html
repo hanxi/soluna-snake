@@ -2,10 +2,15 @@
 <html lang="zh">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e5eaf2">
 <title>Pebble · Soluna</title>
 <style>
 body{margin:0;display:grid;place-content:center;height:100dvh;background:#e5eaf2}
-canvas{width:min(100vw,72.727dvh)!important;height:min(137.5vw,100dvh)!important;touch-action:none;outline:none}
+canvas{width:min(100vw,72.727dvh)!important;height:min(137.5vw,100dvh)!important;touch-action:none;outline:none;
+  --fade:linear-gradient(to bottom,transparent .4%,#000 3%,#000 96%,transparent 99.6%);
+  -webkit-mask-image:var(--fade);
+  mask-image:var(--fade);
+}
 </style>
 <canvas id="canvas" width="480" height="660" tabindex="0"></canvas>
 <output style="position:fixed;top:45%;width:100%;text-align:center;color:#385074">正在加载 Soluna…</output>
