@@ -1,23 +1,27 @@
 # soluna-snake
 
-[在线试玩 Pebble Snake](https://hanxi.cc/soluna-snake/) · [参考视频（X 上的 @awe0_io）](https://x.com/awe0_io/status/2137933366750265619/video/1)
+Pebble Snake 是一款用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。每吃到一个橙点，蛇身就会长一格，得分增加 10 分。撞墙或咬到自己时，本局结束。
 
-一款用 Lua 编写的贪吃蛇小游戏。蛇身沿圆弧转弯，吃到橙点会长大。每个橙点得 10 分，撞墙或碰到自己就结束。
+[在线试玩](https://hanxi.cc/soluna-snake/) · [设计参考视频 · @awe0_io](https://x.com/awe0_io/status/2137933366750265619/video/1)
+
+## 本地运行
+
+从 [Soluna Releases](https://github.com/cloudwu/soluna/releases/tag/nightly) 下载适合你系统的可执行文件。将其命名为 `soluna`（Windows 下为 `soluna.exe`）并放入 `PATH`，然后在项目根目录运行：
+
+```sh
+soluna main.game
+```
 
 ## 操作
 
-- 按空格或点击右上角按钮开始、暂停和继续，结束后再次按下即可重开。
-- 用方向键、WASD 或右下角的虚拟摇杆转向，也可以直接在棋盘上滑动。
-- 按 R 回到初始状态。最高分保留到本次页面关闭或刷新。
+| 动作 | 键盘 | 鼠标或触屏 |
+| --- | --- | --- |
+| 开始、暂停、继续或结束后重开 | 空格或 Enter | 点击右上角按钮 |
+| 转向 | 方向键或 WASD | 拖动右下角摇杆，或在棋盘上滑动 |
+| 返回初始状态 | R | — |
 
-## 运行
-
-在项目根目录执行 `python3 serve.py`，浏览器打开 <http://localhost:2089/>。服务监听所有网络接口，局域网设备请使用 HTTPS 在线试玩链接。
-
-[Soluna](https://github.com/cloudwu/soluna) 项目入口为 `main.game`。网页版通过 Soluna WebAssembly 运行 Lua，由 WebGPU 绘制。请使用支持 WebGPU 的浏览器，通过 HTTPS 或 localhost 访问。GitHub Pages 首次访问会注册 Service Worker 并自动刷新，以启用跨源隔离。
-
-用 Lua 5.4 执行 `lua test.lua` 可测试移动、碰撞、计分和进食状态。
+网页版使用 Soluna WebAssembly 和 WebGPU。在线试玩需要浏览器和设备支持 WebGPU。
 
 ## 许可
 
-项目原创代码和美术采用 [MIT](LICENSE)。Soluna 运行时保留[原许可](web/LICENSE)。
+项目代码和原创美术采用 [MIT 许可证](LICENSE)。Soluna 运行时的许可见 [web/LICENSE](web/LICENSE)。
