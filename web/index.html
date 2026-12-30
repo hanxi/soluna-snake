@@ -8,19 +8,39 @@ body{margin:0;display:grid;place-content:center;height:100dvh;background:#e5eaf2
 canvas{width:min(100vw,72.727dvh)!important;height:min(137.5vw,100dvh)!important;touch-action:none;outline:none}
 </style>
 <canvas id="canvas" width="480" height="660" tabindex="0"></canvas>
-<script src="fengari.js"></script>
+<output style="position:fixed;top:45%;width:100%;text-align:center;color:#385074">正在加载 Soluna…</output>
 <script type="module">
-const canvas=document.querySelector('canvas')
-if (location.search !== "?soluna") { await import("./canvas.js") } else {
-const {default:createApp}=await import('./soluna.js')
-const files=await Promise.all(['main.zip','asset.zip'].map(async name=>{
- const response=await fetch(name)
- if(!response.ok) throw Error(name)
- return [name,new Uint8Array(await response.arrayBuffer())]
-}))
-canvas.focus()
-await createApp({canvas,arguments:['zipfile=/main.zip:/asset.zip'],
- preRun:[m=>files.forEach(([name,data])=>m.FS.writeFile('/'+name,data))]})
+const status = document.querySelector("output")
+const canvas = document.querySelector("canvas")
+async function start() {
+  if (!isSecureContext) throw Error("请通过 HTTPS 或 localhost 打开游戏")
+  if (!crossOriginIsolated) {
+    if (!navigator.serviceWorker || navigator.serviceWorker.controller)
+      throw Error("请允许 Service Worker 并刷新页面")
+    await navigator.serviceWorker.register("./isolate.js")
+    await navigator.serviceWorker.ready
+    location.reload()
+    return
+  }
+  if (!navigator.gpu || !await navigator.gpu.requestAdapter())
+    throw Error("当前设备无法使用 WebGPU，请检查浏览器硬件加速设置")
+  const {default:createApp} = await import("./soluna.js")
+  const files = await Promise.all(["main.zip","asset.zip"].map(async name => {
+    const response = await fetch(name, {cache:"no-cache"})
+    if (!response.ok) throw Error(name + " 加载失败")
+    return [name,new Uint8Array(await response.arrayBuffer())]
+  }))
+  canvas.focus()
+  await createApp({
+    canvas, arguments:["zipfile=/main.zip:/asset.zip"],
+    preRun:[m => files.forEach(([name,data]) => m.FS.writeFile("/"+name,data))],
+    printErr(message) {
+      console.error(message)
+      if (/device was destroyed|\[ERROR\]/i.test(message)) status.textContent=message
+    }
+  })
+  status.textContent=""
 }
+start().catch(error => { status.textContent=error.message; console.error(error) })
 </script>
 </html>

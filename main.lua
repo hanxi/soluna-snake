@@ -102,19 +102,15 @@ local function snake()
         samples[i+1]={x,y,radius}
     end
     -- Shade the entire silhouette in layers, keeping highlights continuous.
-    if args.ribbon then
-        args.ribbon(samples)
-    else
-        for i=1,#samples,6 do
-            local p=samples[i]
-            draw("beadShade",p[1],p[2],p[3]/22)
-        end
-        for j=0,12 do
-            local t=j/12
-            for _,p in ipairs(samples) do
-                local s=p[3]
-                draw("silk"..j,p[1]-s*t*.26,p[2]-s*t*.44,s*(1-.67*t)/32)
-            end
+    for i=1,#samples,6 do
+        local p=samples[i]
+        draw("beadShade",p[1],p[2],p[3]/22)
+    end
+    for j=0,12 do
+        local t=j/12
+        for _,p in ipairs(samples) do
+            local s=p[3]
+            draw("silk"..j,p[1]-s*t*.26,p[2]-s*t*.44,s*(1-.67*t)/32)
         end
     end
     for _,m in ipairs(g.meals) do
@@ -126,8 +122,7 @@ local function snake()
         else
             local fade=math.max(0,math.min(1,(length-d)*1.6))
             if fade>0 then
-                if args.glow then args.glow(x,y,fade)
-                else draw("glow",x,y,.54*fade) end
+                draw("glow",x,y,.54*fade)
             end
         end
     end

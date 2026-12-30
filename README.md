@@ -1,6 +1,6 @@
 # soluna-snake
 
-[在线试玩 Pebble Snake](https://hanxi.github.io/soluna-snake/) · [参考视频（X 上的 @awe0_io）](https://x.com/awe0_io/status/2137933366750265619/video/1)
+[在线试玩 Pebble Snake](https://hanxi.cc/soluna-snake/) · [参考视频（X 上的 @awe0_io）](https://x.com/awe0_io/status/2137933366750265619/video/1)
 
 一款用 Lua 编写的贪吃蛇小游戏。蛇身沿圆弧转弯，吃到橙点会长大。每个橙点得 10 分，撞墙或碰到自己就结束。
 
@@ -12,12 +12,12 @@
 
 ## 运行
 
-在项目根目录执行 `python3 serve.py`，浏览器打开 <http://localhost:2089/>。服务监听所有网络接口，局域网设备可通过主机 IP 访问。
+在项目根目录执行 `python3 serve.py`，浏览器打开 <http://localhost:2089/>。服务监听所有网络接口，局域网设备请使用 HTTPS 在线试玩链接。
 
-[Soluna](https://github.com/cloudwu/soluna) 项目入口为 `main.game`。浏览器默认通过 Fengari 和 Canvas 运行同一份 `main.lua` 与 `game.lua`。GitHub Pages 使用这个静态版本，由 `web/canvas.js` 提供绘图和输入接口，未加载 Soluna 引擎。实验性的 Soluna WebGPU 模式仅供本地调试，访问 `http://localhost:2089/?soluna`，部分设备可能白屏。
+[Soluna](https://github.com/cloudwu/soluna) 项目入口为 `main.game`。网页版通过 Soluna WebAssembly 运行 Lua，由 WebGPU 绘制。请使用支持 WebGPU 的浏览器，通过 HTTPS 或 localhost 访问。GitHub Pages 首次访问会注册 Service Worker 并自动刷新，以启用跨源隔离。
 
 用 Lua 5.4 执行 `lua test.lua` 可测试移动、碰撞、计分和进食状态。
 
 ## 许可
 
-项目原创代码和美术采用 [MIT](LICENSE)。第三方运行时保留各自许可，见 [Soluna](web/LICENSE) 和 [Fengari Web](web/LICENSE.fengari)。
+项目原创代码和美术采用 [MIT](LICENSE)。Soluna 运行时保留[原许可](web/LICENSE)。

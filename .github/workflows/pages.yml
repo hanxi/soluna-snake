@@ -21,8 +21,8 @@ jobs:
       - name: Assemble static game
         run: |
           mkdir -p "$RUNNER_TEMP/game"
-          cp -r art game.lua main.lua LICENSE web/{canvas.js,fengari.js,LICENSE.fengari} "$RUNNER_TEMP/game/"
-          sed '/<script type="module">/,/<\/script>/c\<script type="module" src="./canvas.js"></script>' web/index.html > "$RUNNER_TEMP/game/index.html"
+          cp web/{index.html,isolate.js,soluna.js,soluna.wasm,asset.zip,LICENSE} "$RUNNER_TEMP/game/"
+          zip -q -r "$RUNNER_TEMP/game/main.zip" main.game main.lua game.lua art
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/game
