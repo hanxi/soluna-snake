@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pebble · Soluna</title>
+<style>
+body{margin:0;display:grid;place-content:center;height:100dvh;background:#e5eaf2}
+canvas{width:min(100vw,72.727dvh)!important;height:min(137.5vw,100dvh)!important;touch-action:none;outline:none}
+</style>
+<canvas id="canvas" width="480" height="660" tabindex="0"></canvas>
+<script src="fengari.js"></script>
+<script type="module">
+const canvas=document.querySelector('canvas')
+if (location.search !== "?soluna") { await import("./canvas.js") } else {
+const {default:createApp}=await import('./soluna.js')
+const files=await Promise.all(['main.zip','asset.zip'].map(async name=>{
+ const response=await fetch(name)
+ if(!response.ok) throw Error(name)
+ return [name,new Uint8Array(await response.arrayBuffer())]
+}))
+canvas.focus()
+await createApp({canvas,arguments:['zipfile=/main.zip:/asset.zip'],
+ preRun:[m=>files.forEach(([name,data])=>m.FS.writeFile('/'+name,data))]})
+}
+</script>
+</html>

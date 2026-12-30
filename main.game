@@ -1,0 +1,6 @@
+entry : main.lua
+width : 480
+height : 660
+texture_size : 2048
+high_dpi : true
+background : 0xe5eaf2
