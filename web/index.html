@@ -17,6 +17,11 @@ canvas{width:min(100vw,72.727dvh)!important;height:min(137.5vw,100dvh)!important
 <script type="module">
 const status = document.querySelector("output")
 const canvas = document.querySelector("canvas")
+// Soluna already unlocks Web Audio on touchend and click.
+window.addEventListener("keydown", () => {
+  const audio = window.miniaudio
+  if (audio?.devices?.some(d => d?.webaudio?.state === "suspended")) audio.unlock()
+}, true)
 async function start() {
   if (!isSecureContext) throw Error("请通过 HTTPS 或 localhost 打开游戏")
   if (!crossOriginIsolated) {

@@ -61,3 +61,22 @@ g.turn(-1,0)
 g.toggle()
 assert(#g.turns==0)
 print("Controls OK")
+
+g.reset()
+g.toggle()
+g.food={8,6}
+assert(g.update(.01)=="bite")
+g.food={0,0}
+for i=1,6 do step() end
+assert(g.body[1][1]==14 and g.score==10)
+local cue
+for i=1,10 do
+    cue=g.update(.05)
+    if cue then break end
+end
+assert(cue=="burst" and g.death==0)
+for i=1,12 do assert(g.update(.1)==nil) end
+assert(g.state=="ready" and g.score==0 and g.best>=10 and not g.death)
+g.turn(0,-1)
+assert(g.update(.01)=="tap" and not g.arrival)
+print("Effects OK")

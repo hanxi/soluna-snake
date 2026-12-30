@@ -1,0 +1,12 @@
+--
+name : tap
+filename : art/tap.wav
+volume : 0.42
+--
+name : bite
+filename : art/bite.wav
+volume : 0.8
+--
+name : burst
+filename : art/burst.wav
+volume : 1.0

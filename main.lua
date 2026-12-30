@@ -6,6 +6,14 @@ local args = ...
 local batch = args.batch
 local cb = {}
 soluna.set_window_title "Pebble"
+local audioOK=pcall(soluna.load_sounds,"art/sounds.dl")
+local function sound(name)
+    if name and audioOK then soluna.play_sound(name) end
+end
+local function toggle()
+    g.toggle()
+    sound("tap")
+end
 local names={"base","bead","beadShade","eye","fruit","fruitShade","stick","stickShade","play","pause","retry"}
 names[#names+1]="glow"
 for i=0,12 do names[#names+1]="silk"..i end
@@ -25,6 +33,15 @@ for i,n in ipairs(names) do
     end
     assets[i]={name=n,filename=path,x=-0.5,y=-0.5}
 end
+-- Overlap low-opacity shadows along the centerline instead of stamping
+-- full-strength bead shadows at half-cell intervals.
+local shade,w,h=image.load(assert(file.load("art/beadShade.png")))
+local pixels={}
+for i=1,#shade,4 do
+    pixels[#pixels+1]=string.char(52,72,109,math.floor(shade:byte(i+3)*.26+.5))
+end
+padded[#padded+1]={filename="@shadow",content=table.concat(pixels),w=w,h=h}
+assets[#assets+1]={name="shadow",filename="@shadow",x=-.5,y=-.5}
 soluna.preload(padded)
 local sprites=soluna.load_sprites(assets)
 local scale,left,top
@@ -42,7 +59,7 @@ function cb.key(k,state)
     if held[k] then return end
     held[k]=true
     if keys[k] then g.turn(table.unpack(keys[k]))
-    elseif k==32 or k==257 then g.toggle()
+    elseif k==32 or k==257 then toggle()
     elseif k==82 then g.reset() end
 end
 
@@ -74,7 +91,7 @@ function cb.touch_moved(x,y)
 end
 function cb.touch_begin(x,y)
     local u,v=(x-left)/scale,(y-top)/scale
-    if (u-668)^2+(v-94)^2<52^2 then g.toggle()
+    if (u-668)^2+(v-94)^2<52^2 then toggle()
     elseif u>66 and u<734 and v>148 and v<728 then swipeX,swipeY=x,y
     elseif (u-582)^2+(v-894)^2<145^2 then
         dragging=true
@@ -135,9 +152,9 @@ local function snake()
         samples[i+1]={x,y,radius}
     end
     -- Shade the entire silhouette in layers, keeping highlights continuous.
-    for i=1,#samples,6 do
+    for i=1,#samples,2 do
         local p=samples[i]
-        draw("beadShade",p[1],p[2],p[3]/22)
+        draw("shadow",p[1],p[2]+1,p[3]/21)
     end
     for j=0,12 do
         local t=j/12
@@ -169,12 +186,43 @@ local function snake()
     end
 end
 
+local function clamp(t)
+    return math.min(1,math.max(0,t))
+end
+
+-- Send a ripple down the trail. Each bead hops away from its own
+-- position, lands with a shorter bounce, then shrinks into the board.
+local function scatter()
+    local count=#g.body
+    for pass=1,2 do
+        for i=1,count do
+            local u=(i-1)/(count-1)
+            local age=math.max(0,g.death-.13*u)
+            local t=clamp(age/.86)
+            local x,y=point(i-1)
+            local angle=i*2.4
+            local travel=1-(1-t)^3
+            x=math.max(92,math.min(708,x+math.cos(angle)*16*travel))
+            y=math.max(174,math.min(702,y+math.sin(angle)*14*travel))
+            local hop=math.abs(math.sin(t*math.pi*2.4))*(1-t)^2*28
+            local size=(1-.24*u)*(1-clamp((t-.44+.22*u)/.55)^2)
+            if size>.01 then
+                if pass==1 then
+                    draw("beadShade",x,y,size*(1-hop/65))
+                else
+                    draw("bead",x,y-hop,size)
+                end
+            end
+        end
+    end
+end
+
 local _,last=task.now()
 function cb.frame()
     local _,now=task.now()
     local dt=math.min(0.1,(now-last)/100)
     last=now
-    g.update(dt)
+    sound(g.update(dt))
     if not dragging then
         local k=math.exp(-18*dt)
         sx,sy=sx*k,sy*k
@@ -182,16 +230,36 @@ function cb.frame()
     batch:layer(scale,left,top)
     draw("base",400,550)
     draw(({ready="play",paused="play",run="pause"})[g.state] or "retry",668,94)
-    digits(g.score,133,899,1)
+    local score=g.score
+    if g.death then
+        local t=clamp((g.death-.16)/.82)
+        score=math.floor(score*(1-t*t*(3-2*t))+.5)
+    end
+    digits(score,133,899,1)
     digits(g.best,228,986,.27)
     draw("stickShade",582+sx,894+sy)
     draw("stick",582+sx,894+sy)
     if g.food then
         local x,y=92+44*g.food[1],174+44*g.food[2]
-        draw("fruitShade",x,y)
-        draw("fruit",x,y-2,1+.055*math.sin(now*.05))
+        local size=g.death and clamp(1-g.death*5) or 1
+        if g.arrival then size=clamp((g.arrival-.16)/.26) end
+        if size>0 then
+            draw("fruitShade",x,y,size)
+            draw("fruit",x,y-2,size*(1+.055*math.sin(now*.05)))
+        end
     end
-    snake()
+    if g.death and g.death>.07 then
+        scatter()
+    elseif g.arrival then
+        local s=1-(1-clamp(g.arrival/.28))^3
+        if s>0 then
+            batch:layer(s,400*(1-s),438*(1-s))
+            snake()
+            batch:layer()
+        end
+    else
+        snake()
+    end
     batch:layer()
 end
 return cb

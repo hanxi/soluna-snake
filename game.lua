@@ -2,6 +2,8 @@ local g = {best=0}
 function g.reset()
     g.body = {{7,6},{6,6},{5,6},{4,6}}
     g.tail=nil
+    g.death=nil
+    g.arrival=nil
     g.meals={}
     g.dx,g.dy,g.turns = 1,0,{}
     g.food,g.score,g.phase,g.state = {11,6},0,0,"ready"
@@ -54,6 +56,18 @@ local function spawn()
 end
 
 function g.update(dt)
+    if g.death then
+        g.death=g.death+dt
+        if g.death>=1.15 then
+            g.reset()
+            g.arrival=0
+        end
+        return
+    end
+    if g.arrival then
+        g.arrival=g.arrival+dt
+        if g.arrival>=.42 or g.state=="run" then g.arrival=nil end
+    end
     if g.state ~= "run" then return end
     g.phase = g.phase + dt * math.min(9,4.5+g.score/150)
     if g.phase < 1 then return end
@@ -67,7 +81,10 @@ function g.update(dt)
     for i=2,#b-(eat and 0 or 1) do
         if b[i][1]==x and b[i][2]==y then hit=true end
     end
-    if hit then g.state="over"; g.phase=1; return end
+    if hit then
+        g.state,g.phase,g.death="over",1,0
+        return "burst"
+    end
     g.tail=b[#b]
     for i=#g.meals,1,-1 do
         local m=g.meals[i]
@@ -80,8 +97,10 @@ function g.update(dt)
         g.score=g.score+10
         g.best=math.max(g.best,g.score)
         g.food=spawn()
+        return "bite"
     else
         table.remove(b)
+        if turn then return "tap" end
     end
 end
 g.reset()
