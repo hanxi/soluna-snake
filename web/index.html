@@ -26,7 +26,7 @@ async function start() {
     throw Error("当前设备无法使用 WebGPU，请检查浏览器硬件加速设置")
   const {default:createApp} = await import("./soluna.js")
   const files = await Promise.all(["main.zip","asset.zip"].map(async name => {
-    const response = await fetch(name, {cache:"no-cache"})
+    const response = await fetch(name === "main.zip" ? name + location.search : name, {cache:"no-cache"})
     if (!response.ok) throw Error(name + " 加载失败")
     return [name,new Uint8Array(await response.arrayBuffer())]
   }))
