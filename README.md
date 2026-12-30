@@ -4,7 +4,23 @@ Pebble Snake 是一款用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua �
 
 [在线试玩](https://hanxi.cc/soluna-snake/) · [设计参考视频 · @awe0_io](https://x.com/awe0_io/status/2137933366750265619/video/1)
 
-## 本地运行
+## Nightly 下载
+
+[下载最新版](https://github.com/hanxi/soluna-snake/releases/tag/nightly) · [查看构建记录](https://github.com/hanxi/soluna-snake/actions/workflows/nightly.yml)
+
+每天北京时间 03:00 触发构建，成功后更新同一个 Nightly 预发布版本。桌面包内含 Soluna 和游戏资源，请完整解压后运行。
+
+| 平台 | 启动方式 |
+| --- | --- |
+| Windows x64 | 双击 `Pebble.exe` |
+| macOS Apple Silicon | 打开 `Pebble.command` |
+| Linux x64 | 在解压目录运行 `./Pebble.command` |
+| Android arm64-v8a / x86_64 | 安装 APK。每次构建使用新的调试签名，更新前需卸载旧版 |
+| Web | 解压到支持 HTTPS 的静态站点，或直接[在线试玩](https://hanxi.cc/soluna-snake/) |
+
+发布页附有 `SHA256SUMS`，可用于核对下载文件。
+
+## 从源码运行
 
 从 [Soluna Releases](https://github.com/cloudwu/soluna/releases/tag/nightly) 下载适合你系统的可执行文件。将其命名为 `soluna`（Windows 下为 `soluna.exe`）并放入 `PATH`，然后在项目根目录运行：
 
