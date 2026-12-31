@@ -32,7 +32,7 @@
 | 下行 | state | tick、当前连接最后已应用输入 ack、本人 life/dead/score 和世界变化 |
 | 下行 | error | 稳定错误码，例如 BAD_PACKET、VERSION、BUSY、RESUME_EXPIRED |
 
-服务端 60 Hz 固定步长，使用单调时间累积推进，不能把 Skynet 的百分之一秒计时直接取整成固定 2 个时间单位。每次最多追赶 4 步，超出部分丢弃。每 6 步发送一次 State。客户端方向变化时最多 20 Hz 上报，期间合并为最新值。服务端每步使用最新有效方向。本人收到权威位置后丢弃已确认输入，按剩余输入预测方向，最多向前模拟六步。其他蛇在前后两帧快照间按 100 ms 插值。
+服务端 60 Hz 固定步长，使用单调时间累积推进，不能把 Skynet 的百分之一秒计时直接取整成固定 2 个时间单位。每次最多追赶 4 步，超出部分丢弃。每 6 步发送一次 State。客户端方向变化时最多 20 Hz 上报，期间合并为最新值。服务端每步使用最新有效方向。本地蛇以 60 Hz 持续响应最新方向，蛇身和镜头按同一进度插值。收到快照后移除已确认的输入，按地图最短距离计算位置偏差，每步最多修正 1 像素。快照中断超过 250 ms 时暂停预测。重生、长时间断流或偏差超过 120 像素时重新对齐服务器轨迹。其他蛇在前后两帧快照间按 100 ms 插值。
 
 ### 全量与增量
 
@@ -57,7 +57,7 @@
 
 Linux 需要 git、C 编译器、make、autoconf、curl。指定一个全新的临时构建目录，在根目录运行 `RUNNER_TEMP="$BUILD_DIR" bash tools/test-online.sh`。脚本下载固定版本依赖并在回环地址启动测试服，退出时停止进程。PORT 默认 18286。
 
-单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。菜单测试用 `lua tests/menu.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
+单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。菜单测试用 `lua tests/menu.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
 
 构建 Web 另需 Emscripten 4.0.17、Lua 5.4、LPeg 和 zip。设置 RUNNER_TEMP、GITHUB_SHA、SNAKE_WS 后执行 `bash .github/web.sh`，产物位于 RUNNER_TEMP/game。本地 HTTP 页面可连接 ws://127.0.0.1:8080/ws/v1，需将服务端 WEB_ORIGIN 设为页面的完整来源。HTTPS 页面使用 WSS。
 

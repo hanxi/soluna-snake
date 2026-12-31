@@ -3,6 +3,49 @@ local rules=require "shared.rules"
 local tau=2*math.pi
 local function delta(d,size) return (d+size/2)%size-size/2 end
 
+-- Keep the displayed trail in continuous coordinates, even across map seams.
+-- Snapshots correct position, never replay input packets as simulation steps.
+local function reconcile(g,me)
+    local player=g.player
+    local head=me.body[1]
+    local x=delta(head.x-player.body[1].x,g.width)
+    local y=delta(head.y-player.body[1].y,g.height)
+    if player.id~=me.id or g.age>.3 or x*x+y*y>120^2 then
+        player={id=me.id,dx=me.dx,dy=me.dy,body={}}
+        local prev=head
+        for i,p in ipairs(me.body) do
+            prev={x=prev.x+delta(p.x-prev.x,g.width),y=prev.y+delta(p.y-prev.y,g.height)}
+            player.body[i]=prev
+        end
+        g.player,g.accumulator=player,0
+        x,y=0,0
+    end
+    player.errorX,player.errorY=x,y
+    player.length=#me.body
+    if not g.target then player.dx,player.dy=me.dx,me.dy end
+end
+
+local function advance(g,dt)
+    local p=g.player
+    if g.dead or not p.id then return end
+    -- Coast through late packets, but stop predicting during a disconnect.
+    g.accumulator=g.accumulator+math.min(dt,math.max(0,.25-g.age))
+    while g.accumulator>=1/60 do
+        g.accumulator=g.accumulator-1/60
+        p.target=g.target
+        rules.turn(p,true)
+        local x,y=p.errorX,p.errorY
+        local k=1/math.max(8,math.sqrt(x*x+y*y))
+        p.errorX,p.errorY=x*(1-k),y*(1-k)
+        local body=p.body
+        local h=body[1]
+        p.previousTail=body[#body]
+        table.insert(body,1,{x=h.x+4*p.dx+x*k,y=h.y+4*p.dy+y*k})
+        if #body>p.length then table.remove(body) end
+    end
+    g.camera=p.body[1]
+end
+
 local function apply(g,state)
     if state.base and state.base~=g.tick then
         if not g.resync then g.send{resync=g.tick or 0} g.resync=true end
@@ -27,28 +70,21 @@ local function apply(g,state)
         local a=s.angle*tau/65536
         trails[s.id]={body=body,old=old and old.body,dx=math.cos(a),dy=math.sin(a),id=s.id}
     end
-    if g.life~=state.life then g.pending={} g.target=nil end
-    g.life,g.tick,g.age=state.life,state.tick,0
+    if g.life~=state.life then g.pending={} g.target=nil g.player.id=nil end
+    g.life,g.tick=state.life,state.tick
     g.state=state.dead and "over" or "run"
     if state.dead and not g.dead then g.event="burst"
     elseif state.score>g.score and state.base then g.event="bite" end
     g.dead,g.score,g.best=state.dead,state.score,math.max(g.best,state.score)
     while g.pending[1] and g.pending[1].seq<=state.ack do table.remove(g.pending,1) end
     local me=trails[g.life]
-    if me then
-        g.camera=me.body[1]
-        local head=me.body[1]
-        local predicted={dx=me.dx,dy=me.dy,body={head}}
-        for _,input in ipairs(g.pending) do
-            predicted.target=input.angle*tau/65536
-            rules.turn(predicted,true)
-        end
-        g.predicted=predicted
-    end
+    if me then reconcile(g,me) end
+    g.age=0
 end
 
 local function render(g,dt)
     if not g.tick then return end
+    advance(g,dt)
     g.age=g.age+dt
     local camera=g.camera
     local function project(p)
@@ -63,34 +99,20 @@ local function render(g,dt)
     g.food=food
     local snakes={g.player}
     for id,s in pairs(g.trails) do
-        local view={body={},dx=s.dx,dy=s.dy}
-        local own=id==g.life
-        local k=math.min(1,g.age*10)
-        for i,p in ipairs(s.body) do
-            local v=project(p)
-            local q=s.old and s.old[i]
-            if q and not own then
-                v.x=v.x+delta(q.x-p.x,g.width)*(1-k)
-                v.y=v.y+delta(q.y-p.y,g.height)*(1-k)
+        if id~=g.life then
+            local view={body={},dx=s.dx,dy=s.dy}
+            local k=math.min(1,g.age*10)
+            for i,p in ipairs(s.body) do
+                local v=project(p)
+                local q=s.old and s.old[i]
+                if q then
+                    v.x=v.x+delta(q.x-p.x,g.width)*(1-k)
+                    v.y=v.y+delta(q.y-p.y,g.height)*(1-k)
+                end
+                view.body[i]=v
             end
-            view.body[i]=v
+            snakes[#snakes+1]=view
         end
-        if own then
-            local pred=g.predicted
-            pred.target=g.target
-            local steps=math.min(6,math.floor(g.age*60))
-            while #pred.body<=steps do
-                rules.turn(pred,true)
-                local h=pred.body[1]
-                table.insert(pred.body,1,{x=h.x+4*pred.dx,y=h.y+4*pred.dy})
-            end
-            for i=steps,1,-1 do
-                table.insert(view.body,1,project(pred.body[i]))
-                table.remove(view.body)
-            end
-            view.dx,view.dy=pred.dx,pred.dy
-            g.player,snakes[1]=view,view
-        else snakes[#snakes+1]=view end
     end
     g.snakes=snakes
 end

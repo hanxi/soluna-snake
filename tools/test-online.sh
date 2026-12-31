@@ -15,6 +15,7 @@ lua="$SKYNET/3rd/lua/lua"
 "$lua" test.lua
 "$lua" tests/world.lua
 "$lua" tests/menu.lua
+"$lua" tests/steering.lua
 "$lua" 3rd/soluna-net/test.lua
 runtime="$RUNNER_TEMP/runtime"
 mkdir -p "$runtime"
