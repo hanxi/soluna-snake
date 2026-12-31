@@ -1,6 +1,7 @@
 local lm = require "luamake"
 lm:required_version "1.11"
-lm.soluna_root = lm:path(lm.soluna_source or "engine")
+local fs = require "bee.filesystem"
+lm.soluna_root = fs.absolute(fs.path(lm.soluna_source or "engine"))
 lm:conf {
     c = "gnu11",
     android = { sys = "android28" },
