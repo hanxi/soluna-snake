@@ -1,6 +1,6 @@
 # soluna-snake
 
-Pebble Snake 是一款用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。每吃到一个橙点，蛇身就会长一格，得分增加 10 分。地图无限延伸，镜头跟随蛇头。你可以穿过自身，撞到其他蛇时死亡并掉落食物。场上有 8 条会自动补位的 AI 蛇。
+Pebble Snake 是一款用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。橙点分为小、普通、大、稀有四档，分别值 5、10、20、40 分。每累计吃到 10 分，蛇身增长一节。地图无限延伸，镜头跟随蛇头。你可以穿过自身，撞到其他蛇时死亡并掉落食物。场上有 8 条会自动补位的 AI 蛇。
 
 [在线试玩](https://hanxi.cc/soluna-snake/) · [设计参考视频 · @awe0_io](https://x.com/awe0_io/status/2137933366750265619/video/1)
 

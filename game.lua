@@ -34,6 +34,19 @@ local function spawnBot(i)
     g.snakes[i]=snake(h.x+r*dx,h.y+r*dy,a+math.pi,randomLength())
 end
 
+g.foodTypes={
+    {scale=.70,points=5},
+    {scale=1,points=10},
+    {scale=1.35,points=20},
+    {scale=1.70,points=40},
+}
+
+local function addFood(x,y)
+    local roll=math.random(100)
+    local tier=roll<=55 and 1 or roll<=85 and 2 or roll<=97 and 3 or 4
+    g.food[#g.food+1]={x=x,y=y,tier=tier}
+end
+
 local function replenish()
     local h=g.player.body[1]
     local r=g.radius
@@ -46,7 +59,17 @@ local function replenish()
     while #g.food<math.ceil(r*r/6600) do
         local a,d=math.random()*2*math.pi,r*math.sqrt(math.random())
         if d>70 then
-            g.food[#g.food+1]={x=h.x+d*math.cos(a),y=h.y+d*math.sin(a)}
+            local x,y=h.x+d*math.cos(a),h.y+d*math.sin(a)
+            if d>135 and d<r-65 and math.random()<.06 then
+                local count=math.random(3,5)
+                for i=1,count do
+                    local angle=a+i*2*math.pi/count
+                    local offset=math.random(48,62)
+                    addFood(x+offset*math.cos(angle),y+offset*math.sin(angle))
+                end
+            else
+                addFood(x,y)
+            end
         end
     end
 end
@@ -54,7 +77,8 @@ end
 function g.reset()
     g.player=snake(0,0,0,4)
     g.snakes={g.player}
-    g.food={{x=176,y=0}}
+    g.food={}
+    addFood(176,0)
     g.time,g.accumulator,g.score=0,0,0
     g.state,g.death="ready",nil
     for i=2,9 do spawnBot(i) end
@@ -84,7 +108,7 @@ local function think(s)
     local target,best=g.player.body[1],math.huge
     if distance(h,target)<650^2 then
         for _,f in ipairs(g.food) do
-            local d=distance(h,f)
+            local d=distance(h,f)/g.foodTypes[f.tier].scale
             if d<best then target,best=f,d end
         end
     end
@@ -158,12 +182,15 @@ local function tick()
     for i,s in ipairs(g.snakes) do
         if not dead[i] then
             for j=#g.food,1,-1 do
-                if distance(s.body[1],g.food[j])<32^2 then
+                local f=g.food[j]
+                local kind=g.foodTypes[f.tier]
+                if distance(s.body[1],f)<(19+13*kind.scale)^2 then
                     table.remove(g.food,j)
-                    s.length=s.length+11
+                    -- Keep half-samples so two small bites grow one full segment.
+                    s.length=s.length+11*kind.points/10
                     s.meal=g.time
                     if i==1 then
-                        g.score=g.score+10
+                        g.score=g.score+kind.points
                         g.best=math.max(g.best,g.score)
                         event="bite"
                     end
@@ -175,7 +202,7 @@ local function tick()
         if dead[i] then
             for j=1,#s.body,11 do
                 local p=s.body[j]
-                g.food[#g.food+1]={x=p.x,y=p.y,expires=g.time+1800}
+                g.food[#g.food+1]={x=p.x,y=p.y,tier=math.random(2,3),expires=g.time+1800}
             end
             if i==1 then
                 g.death,g.state,event=0,"over","burst"

@@ -82,6 +82,10 @@ for layer=0,12 do
         end
     end
 end
+texture("halo",80,function(x,y)
+    local fade=math.max(0,1-math.sqrt(x*x+y*y)/40)
+    return string.char(255,154,74,byte(150*fade*fade))
+end)
 texture("padShadow",224,function(x,y)
     local d=math.sqrt((x-7)^2+(y-10)^2)
     local a=108*math.exp(-.5*((d-59)/13)^2)
@@ -283,8 +287,11 @@ function cb.frame()
     end
     for _,f in ipairs(g.food) do
         if visible(f,h) then
-            draw("fruitShade",f.x,f.y)
-            draw("fruit",f.x,f.y-2,1+.055*math.sin(now*.05))
+            local size=g.foodTypes[f.tier].scale
+            local pulse=f.tier==4 and math.sin(now*.035+f.x*.03) or 0
+            if f.tier>=3 then draw("halo",f.x,f.y,size*(1+.12*pulse)) end
+            draw("fruitShade",f.x,f.y,size)
+            draw("fruit",f.x,f.y-2*size,size*(1+.055*pulse))
         end
     end
     for i=2,#g.snakes do snake(g.snakes[i],h,i,t) end

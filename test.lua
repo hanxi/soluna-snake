@@ -33,7 +33,7 @@ end
 assert(g.state=="run")
 g.reset()
 g.snakes={g.player}
-g.food={{x=34,y=0}}
+g.food={{x=34,y=0,tier=2}}
 g.time=1
 g.toggle()
 assert(g.update(dt)=="bite" and g.score==10)
@@ -126,7 +126,7 @@ local function change(s,a)
 end
 local a,b=aim(small),aim(large)
 local length=large.length
-g.food={{x=large.body[1].x,y=large.body[1].y}}
+g.food={{x=large.body[1].x,y=large.body[1].y,tier=2}}
 g.update(dt)
 assert(change(small,a)>change(large,b))
 assert(large.length==length+11)
@@ -139,4 +139,51 @@ g.update(dt)
 assert(g.state=="run" and #g.snakes==9 and g.snakes[slot]~=large)
 assert(#g.food==math.ceil(#large.body/11))
 checkSpawn(g.snakes[slot])
+for _,f in ipairs(g.food) do
+    assert(f.expires and (f.tier==2 or f.tier==3))
+end
+
+local totals={0,0,0,0}
+local total=0
+for i=1,100 do
+    g.reset()
+    for _,f in ipairs(g.food) do
+        totals[f.tier]=totals[f.tier]+1
+        total=total+1
+        assert(f.x^2+f.y^2<=g.radius^2)
+    end
+end
+for i,expected in ipairs({.55,.30,.12,.03}) do
+    assert(math.abs(totals[i]/total-expected)<.02)
+end
+print("Food counts",table.unpack(totals))
+
+for tier,points in ipairs({5,10,20,40}) do
+    g.reset()
+    g.snakes={g.player}
+    g.time=1
+    local radius=19+13*g.foodTypes[tier].scale
+    g.food={{x=radius+5,y=0,tier=tier}}
+    g.toggle()
+    assert(g.update(dt)==nil and g.score==0)
+    assert(g.update(dt)=="bite" and g.score==points)
+    assert(g.player.length==34+11*points/10)
+    if tier==1 then
+        g.food={{x=12,y=0,tier=1}}
+        g.update(dt)
+        assert(g.player.length==45)
+    end
+end
+
+-- Two nearby targets: the slightly farther large fruit should win.
+g.reset()
+local seeker=g.snakes[2]
+g.snakes={g.player,seeker}
+for i,p in ipairs(seeker.body) do p.x,p.y=300+4*(i-1),0 end
+seeker.dx,seeker.dy=-1,0
+g.food={{x=300,y=-100,tier=2},{x=300,y=105,tier=3}}
+for i=1,200 do g.food[#g.food+1]={x=-500,y=0,tier=1} end
+g.toggle()
+g.update(dt)
+assert(math.abs(seeker.target-math.pi/2)<1e-6)
 print("game tests passed")
