@@ -19,7 +19,7 @@ local function toggle()
     g.toggle()
     sound("tap")
 end
-local names={"bead","beadShade","eye","fruit","fruitShade","play","pause","retry","online","offline","home","joining","unavailable","wordmark"}
+local names={"bead","beadShade","eye","fruit","fruitShade","play","pause","retry","online","offline","home","button","github","score","joining","unavailable","wordmark"}
 for i=0,9 do names[#names+1]=tostring(i) end
 local image=require "soluna.image"
 local padded={}
@@ -132,8 +132,9 @@ cb.window_resize(args.width,args.height)
 
 local dragging,mx,my=false,0,0
 local sx,sy=0,0
-local swipeX,swipeY
+local swipeX,swipeY,pressed
 local function leave()
+    pressed=nil
     if g~=offline then g.close() end
     g=offline
     g.viewport(cx,cy)
@@ -143,9 +144,12 @@ local function leave()
 end
 local function choose(mode)
     if not mode then return end
+    pressed=nil
     failure=0
     sound("tap")
-    if mode=="offline" then
+    if mode=="github" then
+        require("soluna.url").open("https://github.com/hanxi/soluna-snake")
+    elseif mode=="offline" then
         choosing=false
         g.toggle()
     elseif endpoint then
@@ -174,7 +178,14 @@ function cb.key(k,state)
     end
 end
 
+local function hit(x,y)
+    local u,v=x/scale,y/scale
+    if choosing then return menu.hit(u,v,width,height,endpoint) end
+    if (u-width+76)^2+(v-76)^2<54^2 then return "home" end
+    if (g==offline or g.dead) and (u-width+192)^2+(v-76)^2<54^2 then return "toggle" end
+end
 function cb.touch_moved(x,y)
+    if pressed and hit(x,y)~=pressed then pressed=nil end
     if choosing then return end
     if swipeX then
         local dx,dy=x-swipeX,y-swipeY
@@ -192,18 +203,24 @@ function cb.touch_moved(x,y)
 end
 function cb.touch_begin(x,y)
     local u,v=x/scale,y/scale
-    if choosing then choose(menu.hit(u,v,width,height,endpoint))
-    elseif (u-width+76)^2+(v-76)^2<54^2 then leave() sound("tap")
-    elseif (g==offline or g.dead) and (u-width+192)^2+(v-76)^2<54^2 then toggle()
-    elseif (u-cx)^2+(v-padY)^2<145^2 then
+    pressed=hit(x,y)
+    if pressed or choosing then return end
+    if (u-cx)^2+(v-padY)^2<145^2 then
         dragging=true
         cb.touch_moved(x,y)
     else swipeX,swipeY=x,y end
 end
-function cb.touch_end()
-    dragging,swipeX,swipeY=false,nil,nil
+function cb.touch_cancelled()
+    dragging,swipeX,swipeY,pressed=false,nil,nil,nil
 end
-cb.touch_cancelled=cb.touch_end
+function cb.touch_end(x,y)
+    local action=pressed
+    cb.touch_cancelled()
+    if not action or (x and y and hit(x,y)~=action) then return end
+    if choosing then choose(action)
+    elseif action=="home" then leave() sound("tap")
+    elseif action=="toggle" then toggle() end
+end
 function cb.mouse_move(x,y)
     mx,my=x,y
     cb.touch_moved(x,y)
@@ -218,8 +235,18 @@ local function draw(n,x,y,s)
     batch:add(sprites[n])
     batch:layer()
 end
-local function digits(value,x,y,s)
+local iconScale={home=.8,toggle=1.75,github=.88}
+local function button(action,icon,x,y)
+    local down=pressed==action
+    local size=down and .45 or .5
+    if down then y=y+4 end
+    draw("button",x,y,size)
+    draw(icon,x,y,size*iconScale[action])
+end
+local function digits(value,x,y,s,span)
     local str=tostring(value)
+    s=math.min(s,span/(65*#str))
+    x=x-(#str-1)*32.5*s
     for i=1,#str do draw(str:sub(i,i),x+(i-1)*65*s,y,s) end
 end
 local function visible(p,h)
@@ -311,7 +338,8 @@ function cb.frame()
     last=now
     if choosing then
         batch:layer(scale,0,0)
-        menu.draw(batch,draw,snake,width,height,now/100,endpoint,failure>0)
+        menu.draw(batch,draw,snake,width,height,now/100,endpoint,failure>0,pressed)
+        button("github","github",width-76,height-76)
         batch:layer()
         failure=math.max(0,failure-dt)
         return
@@ -343,14 +371,13 @@ function cb.frame()
     if g.death then scatter() elseif not g.dead then snake(g.player,h,1,t) end
     batch:layer()
 
-    digits(g.score,58,58,.66)
-    digits(g.best,52,116,.29)
-    draw("home",width-76,76,.57)
-    if g.state=="connecting" then draw("joining",cx,76,.5) end
+    draw("score",169,76,.5)
+    digits(g.score,104,76,.58,118)
+    digits(g.best,248,76,.32,88)
+    button("home","home",width-76,76)
+    if g.state=="connecting" then draw("joining",cx+32,76,.5) end
     if g==offline or g.dead then
-        draw("padShadow",width-192,76,.72)
-        draw("pad",width-192,76,.72)
-        draw(({ready="play",paused="play",run="pause"})[g.state] or "retry",width-192,76,.72)
+        button("toggle",({ready="play",paused="play",run="pause"})[g.state] or "retry",width-192,76)
     end
     draw("well",cx,padY)
     draw("padShadow",cx+sx,padY+sy)

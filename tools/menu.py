@@ -1,5 +1,6 @@
-"""Regenerate the menu sprites with cairocffi and Noto Sans CJK SC."""
+"""Regenerate the menu sprites with cairocffi, CairoSVG and Noto Sans CJK SC."""
 import math
+import cairosvg
 import cairocffi as cairo
 
 ink = "405777"
@@ -36,22 +37,19 @@ def pill(x, y, w, h):
     c.close_path()
 
 
-def raised(w, h, orange=False):
-    for direction, color in ((-1, white), (1, "586c90")):
-        for i in range(26):
-            paint(color, (.058 if direction < 0 else .028)*(1-i/26))
-            pill(direction*9, direction*11, w+2*i, h+2*i)
+def raised(w, h):
+    # Integrate soft shadows from opposite sides of the matte surface.
+    for sign, color, strength in ((1, "526689", .48), (-1, white, 1.45)):
+        for i in range(-25, 26):
+            paint(color, strength * math.exp(-.5*(i/10)**2)/25)
+            pill(sign*9, sign*10, w+2*i, h+2*i)
             c.fill()
     pill(0, 0, w, h)
-    grad = cairo.LinearGradient(-18, -h/2, 18, h/2)
-    colors = ["ffba78", "ff9257", "ff7949", "ef653d"] if orange else ["ffffff", "f5f8fd", "e7eef8", "d4dfed"]
-    for stop, color in zip((0, .3, .9, 1), colors):
-        grad.add_color_stop_rgb(stop, *rgb(color))
+    grad = cairo.LinearGradient(-h*.35, -h*.5, h*.35, h*.5)
+    grad.add_color_stop_rgb(0, *rgb("eef2f8"))
+    grad.add_color_stop_rgb(1, *rgb("dce3ee"))
     c.set_source(grad)
-    c.fill_preserve()
-    paint(white, .48)
-    c.set_line_width(2)
-    c.stroke()
+    c.fill()
 
 
 def text(label, x, size, color):
@@ -65,9 +63,9 @@ def text(label, x, size, color):
 
 for online, name in ((True, "online"), (False, "offline")):
     start(492, 184)
-    raised(402, 104, online)
-    color = white if online else ink
-    text("在线游戏" if online else "单机游戏", 32, 39, color)
+    raised(402, 104)
+    text("在线游戏" if online else "单机游戏", 32, 39, ink)
+    paint("ff8045")
     c.translate(-88, 0)
     c.new_path()
     c.set_line_width(4)
@@ -101,14 +99,31 @@ for online, name in ((True, "online"), (False, "offline")):
             c.fill()
     save(name)
 
-start(160, 160)
-raised(84, 84)
-paint(ink)
-c.set_line_width(5)
-for x,y in [(-20,-2),(0,-19),(20,-2),(16,-5),(16,15),(6,15),(6,2),(-6,2),(-6,15),(-16,15),(-16,-5)]:
-    c.line_to(x,y)
+start(168, 168)
+raised(94, 94)
+save("button")
+
+start(352, 168)
+raised(278, 94)
+paint("ff8045")
+for x, y in [(1, 9), (-3, -8), (6, -2), (12, -12), (18, -2), (27, -8), (23, 9)]:
+    c.line_to(x, y)
+c.fill()
+save("score")
+
+start(48, 48)
+paint("ff8045")
+c.set_line_width(3)
+for x, y in [(-20, -2), (0, -19), (20, -2), (15, -2), (15, 16),
+             (6, 16), (6, 2), (-6, 2), (-6, 16), (-15, 16), (-15, -2)]:
+    c.line_to(x, y)
+c.close_path()
+c.fill_preserve()
 c.stroke()
 save("home")
+
+cairosvg.svg2png(url="tools/github.svg", write_to="art/github.png",
+                 output_width=96, output_height=96)
 
 for label, name in (("正在连接…", "joining"), ("连接失败，请重试", "unavailable")):
     start(310, 48)

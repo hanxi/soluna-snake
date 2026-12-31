@@ -5,6 +5,7 @@ local function layout(height)
 end
 
 function M.hit(x,y,width,height,online)
+    if (x-width+76)^2+(y-height+76)^2<=54^2 then return "github" end
     local scale=layout(height)
     x,y=(x-width/2)/scale,(y-height/2)/scale
     local function inside(center)
@@ -38,7 +39,7 @@ local fruit={
     {-257,198,.82},{-108,347,.95},{258,310,.7},{22,-345,.7},
 }
 
-function M.draw(batch,draw,snake,w,h,t,online,failed)
+function M.draw(batch,draw,snake,w,h,t,online,failed,pressed)
     local k=layout(h)
     batch:layer(k,w/2,h/2)
     local x,y=w/(2*k),h/(2*k)
@@ -57,8 +58,12 @@ function M.draw(batch,draw,snake,w,h,t,online,failed)
     draw("fruitShade",168,-236,1.7)
     draw("fruit",168,-244+wave*12,1.7)
     draw("wordmark",0,-68,.5)
-    if online then draw("online",0,80,.5) end
-    draw("offline",0,online and 221 or 100,.5)
+    local function mode(name,y)
+        local down=pressed==name
+        draw(name,0,y+(down and 4 or 0),down and .48 or .5)
+    end
+    if online then mode("online",80) end
+    mode("offline",online and 221 or 100)
     if failed then draw("unavailable",0,316,.5) end
     batch:layer()
 end
