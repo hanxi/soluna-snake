@@ -28,7 +28,7 @@ jobs:
           version: 4.0.17
       - name: Install schema compiler dependencies
         if: vars.SNAKE_WS != ''
-        run: sudo apt-get update && sudo apt-get install -y lua5.4 lua-lpeg
+        run: sudo apt-get update && sudo apt-get install -y lua5.4 lua-lpeg ninja-build
       - name: Assemble static game
         run: bash .github/web.sh
       - uses: actions/upload-pages-artifact@v3

@@ -5,7 +5,8 @@ package.path="./?.lua;./3rd/soluna-net/?.lua;./3rd/soluna-sproto/?.lua;"..packag
 local offline=assert(load(assert(file.load "game.lua"),"@game.lua","t"))()
 local g=offline
 local endpoint=os.getenv("SNAKE_WS") or (file.exist("endpoint.txt") and file.load("endpoint.txt"))
-local failure=0
+local menu=require "client.menu"
+local choosing,failure=true,0
 local args = ...
 local batch = args.batch
 local cb = {}
@@ -18,7 +19,7 @@ local function toggle()
     g.toggle()
     sound("tap")
 end
-local names={"bead","beadShade","eye","fruit","fruitShade","play","pause","retry"}
+local names={"bead","beadShade","eye","fruit","fruitShade","play","pause","retry","online","offline","home","joining","unavailable","wordmark"}
 for i=0,9 do names[#names+1]=tostring(i) end
 local image=require "soluna.image"
 local padded={}
@@ -116,7 +117,6 @@ end)
 texture("dot",8,function(x,y)
     return string.char(132,153,186,byte(100*(3-math.sqrt(x*x+y*y))))
 end)
-if endpoint then require("client.labels")(texture) end
 soluna.preload(padded)
 local sprites=soluna.load_sprites(assets)
 local scale,width,height,cx,cy,padY
@@ -130,18 +130,29 @@ function cb.window_resize(w,h)
 end
 cb.window_resize(args.width,args.height)
 
+local dragging,mx,my=false,0,0
+local sx,sy=0,0
+local swipeX,swipeY
 local function leave()
     if g~=offline then g.close() end
     g=offline
     g.viewport(cx,cy)
     g.reset()
+    dragging,swipeX,swipeY,sx,sy=false,nil,nil,0,0
+    choosing=true
 end
-local function switch()
-    if g~=offline then leave() return end
-    if not endpoint then return end
-    local ok,session=pcall(function() return require("client.start")(endpoint) end)
-    if ok then g=session
-    else print("Online unavailable",session) failure=3 end
+local function choose(mode)
+    if not mode then return end
+    failure=0
+    sound("tap")
+    if mode=="offline" then
+        choosing=false
+        g.toggle()
+    elseif endpoint then
+        local ok,session=pcall(function() return require("client.start")(endpoint) end)
+        if ok then g,choosing=session,false
+        else print("Online unavailable",session) failure=3 end
+    end
 end
 
 local keys={[262]={1,0},[263]={-1,0},[264]={0,1},[265]={0,-1}}
@@ -151,16 +162,20 @@ function cb.key(k,state)
     if state~=1 then held[k]=nil; return end
     if held[k] then return end
     held[k]=true
-    if keys[k] then g.steer(table.unpack(keys[k]))
+    if choosing then
+        if k==79 then choose("online")
+        elseif k==32 or k==257 then choose("offline")
+        elseif keys[k] then choose("offline") g.steer(table.unpack(keys[k])) end
+    elseif k==256 or k==79 then leave()
+    elseif keys[k] then g.steer(table.unpack(keys[k]))
     elseif k==32 or k==257 then toggle()
-    elseif k==82 then leave()
-    elseif k==79 then switch() end
+    elseif k==82 then
+        if g==offline then g.reset() else leave() end
+    end
 end
 
-local dragging,mx,my=false,0,0
-local sx,sy=0,0
-local swipeX,swipeY
 function cb.touch_moved(x,y)
+    if choosing then return end
     if swipeX then
         local dx,dy=x-swipeX,y-swipeY
         if dx*dx+dy*dy>(24*scale)^2 then
@@ -177,8 +192,9 @@ function cb.touch_moved(x,y)
 end
 function cb.touch_begin(x,y)
     local u,v=x/scale,y/scale
-    if endpoint and math.abs(u-cx)<94 and math.abs(v-76)<36 then switch()
-    elseif (u-width+76)^2+(v-76)^2<58^2 then toggle()
+    if choosing then choose(menu.hit(u,v,width,height,endpoint))
+    elseif (u-width+76)^2+(v-76)^2<54^2 then leave() sound("tap")
+    elseif (g==offline or g.dead) and (u-width+192)^2+(v-76)^2<54^2 then toggle()
     elseif (u-cx)^2+(v-padY)^2<145^2 then
         dragging=true
         cb.touch_moved(x,y)
@@ -293,9 +309,15 @@ function cb.frame()
     local _,now=task.now()
     local dt=math.min(0.1,(now-last)/100)
     last=now
+    if choosing then
+        batch:layer(scale,0,0)
+        menu.draw(batch,draw,snake,width,height,now/100,endpoint,failure>0)
+        batch:layer()
+        failure=math.max(0,failure-dt)
+        return
+    end
     sound(g.update(dt))
-    failure=math.max(0,failure-dt)
-    if g.error then print("Online disconnected",g.error) leave() failure=3 end
+    if g.error then print("Online disconnected",g.error) leave() failure=3 return end
     if not dragging then
         local k=math.exp(-18*dt)
         sx,sy=sx*k,sy*k
@@ -323,15 +345,12 @@ function cb.frame()
 
     digits(g.score,58,58,.66)
     digits(g.best,52,116,.29)
-    if endpoint then
-        local label=g==offline and (failure>0 and "OFFLINE" or "ONLINE")
-            or (g.state=="connecting" and "WAIT" or "EXIT")
-        draw(label,cx,76)
-    end
+    draw("home",width-76,76,.57)
+    if g.state=="connecting" then draw("joining",cx,76,.5) end
     if g==offline or g.dead then
-        draw("padShadow",width-76,76,.72)
-        draw("pad",width-76,76,.72)
-        draw(({ready="play",paused="play",run="pause"})[g.state] or "retry",width-76,76,.72)
+        draw("padShadow",width-192,76,.72)
+        draw("pad",width-192,76,.72)
+        draw(({ready="play",paused="play",run="pause"})[g.state] or "retry",width-192,76,.72)
     end
     draw("well",cx,padY)
     draw("padShadow",cx+sx,padY+sy)

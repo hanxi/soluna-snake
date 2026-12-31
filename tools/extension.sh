@@ -1,34 +1,20 @@
 #!/usr/bin/env bash
+# The target graph, source lists and linker options live in make.lua.
 set -euo pipefail
-: "${ENGINE:?Soluna checkout}" "${OUT:?output directory}"
-mkdir -p "$OUT"
-net=3rd/soluna-net/clibs
-proto="3rd/soluna-sproto/3rd/sproto"
-sources=(client/extension.c "$ENGINE/extlua/extlua.c" "$proto"/{lsproto,sproto}.c)
-flags=(-O2 -fPIC -I"$ENGINE/3rd/lua")
-libs=()
-case "${TARGET:-linux}" in
-web)
-    flags+=(-pthread -fwasm-exceptions -sSIDE_MODULE=1 -Dstrcmp=sproto_strcmp)
-    sources+=("$net/netjs/soluna_netjs.c" 3rd/soluna-sproto/web.c)
-    ext=wasm
-    CC=emcc
-    ;;
-*)
-    : "${LSOCKET:?lsocket checkout}" "${MBEDTLS:?mbedtls checkout}"
-    sources+=("$LSOCKET/lsocket.c" "$net/tls/tls.c" "$MBEDTLS"/library/*.c)
-    flags+=(-shared -I"$MBEDTLS/include" -I"$LSOCKET")
-    ext=so
-    case "${TARGET:-linux}" in
-    windows)
-        flags+=(-I"$net/mingw" -D_WIN32_WINNT=0x0502 -static-libgcc)
-        sources+=("$LSOCKET/win_compat.c")
-        libs+=(-lbcrypt -lws2_32 -liphlpapi)
-        ext=dll ;;
-    macos) libs+=(-lm); ext=dylib ;;
-    android) libs+=(-llog) ;;
-    linux) libs+=(-lm) ;;
-    *) exit 2 ;;
-    esac
+: "${ENGINE:?Soluna checkout}" "${OUT:?output directory}" "${RUNNER_TEMP:?build workspace}"
+target=${TARGET:-linux}
+args=()
+case "$target" in
+    web) args=(-compiler emcc) ;;
+    android) args=(-os android -compiler clang -ndk "${NDK:?}/" -arch "${ARCH:?}") ;;
+    windows) args=(-os windows -compiler gcc -cc "${CC:-x86_64-w64-mingw32-gcc}") ;;
+    macos) args=(-os macos -compiler clang -cc "${CC:-clang}") ;;
+    linux) args=(-os linux -compiler gcc -cc "${CC:-gcc}") ;;
+    *) echo "Unsupported target $target" >&2; exit 2 ;;
 esac
-"${CC:-cc}" "${flags[@]}" "${sources[@]}" "${libs[@]}" -o "$OUT/snake_net.$ext"
+luamake=${LUAMAKE:-"$ENGINE/bin/luamake-bin/bin/linux/luamake"}
+mkdir -p "$OUT"
+relative() { python3 -c 'import os,sys;print(os.path.relpath(sys.argv[1]))' "$1"; }
+"$luamake" -soluna_source "$(relative "$ENGINE")" \
+    -builddir "$(relative "$RUNNER_TEMP/net-build/$target-${ARCH:-default}")" \
+    -bindir "$(relative "$OUT")" -j "${JOBS:-4}" "${args[@]}" snake_net

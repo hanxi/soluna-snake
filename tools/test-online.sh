@@ -9,11 +9,12 @@ git -C "$SKYNET" submodule update --init --recursive
 make -C "$SKYNET" -j4 linux
 export LUA_PATH="./?.lua;./3rd/soluna-net/?.lua;./3rd/soluna-sproto/3rd/sproto/?.lua;$SKYNET/lualib/?.lua;;"
 export LUA_CPATH="$RUNNER_TEMP/?.so;$SKYNET/luaclib/?.so;;"
-cc -fPIC -shared -O2 -I"$SKYNET/3rd/lua" "$LSOCKET/lsocket.c" -o "$RUNNER_TEMP/lsocket.so"
+cc -fPIC -shared -O2 -I"$SKYNET/3rd/lua" 3rd/soluna-net/3rd/lsocket/lsocket.c -o "$RUNNER_TEMP/lsocket.so"
 cc -fPIC -shared -O2 -I"$SKYNET/3rd/lua" 3rd/soluna-sproto/3rd/sproto/{sproto,lsproto}.c -o "$RUNNER_TEMP/sproto.so"
 lua="$SKYNET/3rd/lua/lua"
 "$lua" test.lua
 "$lua" tests/world.lua
+"$lua" tests/menu.lua
 "$lua" 3rd/soluna-net/test.lua
 runtime="$RUNNER_TEMP/runtime"
 mkdir -p "$runtime"

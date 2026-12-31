@@ -12,11 +12,5 @@ fetch_dep() {
     test "$(git -C "$path" rev-parse HEAD)" = "$rev"
 }
 export ENGINE=${ENGINE:-"$RUNNER_TEMP/soluna"}
-export LSOCKET=${LSOCKET:-"$RUNNER_TEMP/lsocket"}
-export MBEDTLS=${MBEDTLS:-"$RUNNER_TEMP/mbedtls"}
 fetch_dep "$ENGINE" cloudwu/soluna dd6bd83bcd5abd321475b2fce1d5e482106445a8
-git -C "$ENGINE" submodule update --init --depth=1 3rd/lua
-if [[ ${TARGET:-linux} != web ]]; then
-    fetch_dep "$LSOCKET" cloudwu/lsocket 8e7752c5b06b889e2d7f91ebff769e0b2b70574d
-    fetch_dep "$MBEDTLS" Mbed-TLS/mbedtls 82e69999f91126589a28b70dd75b69fbcabe2711
-fi
+git -C "$ENGINE" submodule update --init --depth=1 3rd/lua bin/luamake-bin

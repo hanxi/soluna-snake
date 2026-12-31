@@ -32,9 +32,12 @@ soluna main.game
 
 | 动作 | 键盘 | 鼠标或触屏 |
 | --- | --- | --- |
-| 开始、暂停、继续或结束后重开 | 空格或 Enter | 点击右上角按钮 |
+| 进入在线房间 | O | 点击「在线游戏」 |
+| 开始单机 | 空格或 Enter | 点击「单机游戏」 |
+| 单机暂停或继续、死亡后重试 | 空格或 Enter | 点击右上角暂停或重试按钮 |
+| 返回模式选择 | Esc 或 O | 点击右上角小房子 |
 | 转向 | 方向键或 WASD | 拖动底部居中的 360° 摇杆，或在地图上滑动 |
-| 返回初始状态 | R | — |
+| 单机重置 | R | — |
 
 网页版使用 Soluna WebAssembly 和 WebGPU。在线试玩需要浏览器和设备支持 WebGPU。
 
@@ -46,6 +49,8 @@ soluna main.game
 
 网络与协议依赖采用 Git 子模块 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。本地构建在线版前执行 `git submodule update --init --recursive`。
 
-配置了游戏服务器的版本可按 O 或点击顶部 ONLINE 快速加入。方向键、WASD 和摇杆控制转向，死亡后按空格或点击重试可在原房间重生。按 O 或点击 EXIT 返回单机。每房最多 16 人，人少时 AI 补位。
+首页有「在线游戏」和「单机游戏」两个入口。在线自动分房，每房最多 16 人，人少时 AI 补位。在线对局不暂停，死亡后可在原房间重生。点击小房子离开房间并返回首页。
+
+[make.lua](make.lua) 将两个库的源文件集合链接到同一个 snake_net 扩展。使用 luamake 1.11 和 Ninja，执行 `luamake -soluna_source /path/to/soluna` 可构建本机扩展。完整的客户端打包方法见[构建说明](docs/online.md#客户端构建)。
 
 服务端使用 Skynet 和 Docker Compose，复用现有 Cloudflare Tunnel。设置仓库变量 `SNAKE_WS` 后，Web 和 Nightly 构建会加入在线功能。未配置时保持单机。详见[部署与验证](docs/online.md#复用现有-cloudflare-tunnel)和[协议定义](shared/snake.sproto)。

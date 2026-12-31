@@ -10,7 +10,7 @@ cp "$APK" "$out/soluna-snake-android.apk"
 if [[ -n "$SNAKE_WS" ]]; then
     export ENGINE="$PWD/engine"
     source tools/deps.sh
-    sudo apt-get install -y gcc-mingw-w64-x86-64
+    sudo apt-get install -y g++-mingw-w64-x86-64
     TARGET=windows CC=x86_64-w64-mingw32-gcc OUT="$RUNNER_TEMP/native" bash tools/extension.sh
     OUT="$RUNNER_TEMP/native" bash tools/extension.sh
     python3 -m pip install --target "$RUNNER_TEMP/zig" ziglang==0.14.1
@@ -36,7 +36,7 @@ for platform in windows-amd64 macos-arm64 linux-amd64; do
         case $platform in
             windows-*) cp native/snake_net.dll "$dir/" ;;
             linux-*) cp native/snake_net.so "$dir/" ;;
-            macos-*) cp mac/snake_net.dylib "$dir/snake_net.so" ;;
+            macos-*) cp mac/snake_net.so "$dir/snake_net.so" ;;
         esac
     fi
     if [[ $platform == windows-* ]]; then

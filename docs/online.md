@@ -1,10 +1,10 @@
 # Pebble Snake 在线模式设计 v1
 
-线上地址为 `wss://snake.hanxi.cc/ws/v1`。协议见 [snake.sproto](../shared/snake.sproto)。首版只开放快速加入。单机可离线运行，在线服不可用时回到单机并显示 OFFLINE。沿用当前静态 Web 托管，游戏服务器单独部署。
+线上地址为 `wss://snake.hanxi.cc/ws/v1`。协议见 [snake.sproto](../shared/snake.sproto)。首版只开放快速加入。单机可离线运行，在线服不可用时返回首页并显示连接失败提示。沿用当前静态 Web 托管，游戏服务器单独部署。
 
 ## 玩家流程
 
-点击在线游戏后连接 WSS，发送 Join。服务器自动分房，返回 Welcome 和首个完整 State 后才进入游戏。没有房间列表、指定房间入口、好友码、账号和持久排行榜。room 仅供诊断。在线菜单不暂停世界，主动离开释放席位。
+首页点击「单机游戏」可直接开始单机。点击「在线游戏」后连接 WSS，发送 Join。服务器自动分房，返回 Welcome 和首个完整 State 后才进入游戏。没有房间列表、指定房间入口、好友码、账号和持久排行榜。room 仅供诊断。在线菜单不暂停世界，主动离开释放席位。
 
 匹配器在同一版本、未满且接受新人的房间中优先选择真人最多的房间，同人数随机，全部满员才新建。先预占席位再异步入房，失败或超时回收。容量按在线、保留和预占真人合计，初值 16。单人立即开局，AI 目标数为 max(0, 9 − 真人数)，真人加入时优先停止补位，超额 AI 死亡后停止补位。真人和 AI 合计最多 16 条，满场有新人时先回收一条 AI。最后一个真人离开后停止模拟，30 秒仍无人则销毁。
 
@@ -42,7 +42,7 @@ kind 取 text 或 binary。Lua string 一律按长度传递，允许空包、零
 
 上游 [sproto](https://github.com/cloudwu/sproto) 的 sproto.lua 依赖 sproto.core。构建时用 sprotoparser 和 LPeg 将唯一的 schema 编译成二进制，客户端用 sproto.new 加载编译产物，无需 LPeg。客户端的 C 模块、Lua 接口和协议编译器全部来自 soluna-sproto 内的 cloudwu/sproto 子模块。服务端使用 Skynet 内置模块解析同一份 schema。tools/test-online.sh 覆盖两个实现之间的双向通信。
 
-客户端的 client/extension.c 统一注册网络与 sproto.core，tools/extension.sh 构建平台模块。Web 使用 Emscripten 4.0.17 编译 WASM side module，3rd/soluna-sproto/web.c 补齐宿主未导出的字符串比较函数。网络库可脱离 sproto 使用。
+客户端的 client/extension.c 统一注册网络与 sproto.core，make.lua 引用两个库并链接平台模块。Web 使用 Emscripten 4.0.17 编译 WASM side module，3rd/soluna-sproto/web.c 补齐宿主未导出的字符串比较函数。网络库可脱离 sproto 使用。
 
 ## 共享世界
 
@@ -94,3 +94,27 @@ Linux 需要 git、C 编译器、make、autoconf、curl。指定一个全新的�
 单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
 
 构建 Web 另需 Emscripten 4.0.17、Lua 5.4、LPeg 和 zip。设置 RUNNER_TEMP、GITHUB_SHA、SNAKE_WS 后执行 `bash .github/web.sh`，产物位于 RUNNER_TEMP/game。本地 HTTP 页面可连接 ws://127.0.0.1:8080/ws/v1，需将服务端 WEB_ORIGIN 设为页面的完整来源。HTTPS 页面使用 WSS。
+
+
+## 客户端构建
+
+使用 `git clone --recursive https://github.com/hanxi/soluna-snake.git`。已有工作区执行 `git submodule update --init --recursive`，包括网络库下的 lsocket、mbedTLS 和协议库下的 cloudwu/sproto。
+
+根目录 [make.lua](../make.lua) 设置 lm.soluna_root 后导入两个库。soluna_net_src 负责网络传输及平台链接选项，soluna_sproto_src 负责协议 C 模块。游戏的 client/extension.c 使用两个 register.h 注册模块，共享唯一的 extlua_init。单库独立构建见 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。
+
+Linux 本机准备 Git、GCC、Ninja、Lua 5.4、LPeg、Python 3 和 zip。以下示例在全新的构建目录打包，工具链使用 Soluna 自带的 Linux x64 luamake，也可以通过 LUAMAKE 指定本机的 1.11 可执行文件。
+
+~~~bash
+export RUNNER_TEMP="$BUILD_DIR"  # BUILD_DIR 为独立构建目录的绝对路径
+export SNAKE_WS=wss://snake.hanxi.cc/ws/v1
+export GITHUB_SHA=$(git rev-parse HEAD)
+source tools/deps.sh
+OUT="$RUNNER_TEMP/desktop" TARGET=linux bash tools/extension.sh
+bash tools/assets.sh "$RUNNER_TEMP/assets"
+(cd "$RUNNER_TEMP/assets" && zip -qr "$RUNNER_TEMP/desktop/main.zip" .)
+(cd "$RUNNER_TEMP/desktop" && soluna main.zip)
+~~~
+
+Web 构建先启用 Emscripten 4.0.17，执行 `bash .github/web.sh`。Nightly 在 Linux 上用 MinGW-w64 构建 Windows、Zig 交叉编译 macOS ARM64、Android NDK 28 构建 arm64-v8a 和 x86_64。tools/extension.sh 负责给 luamake 传递编译器、平台和输出目录。各目标使用独立构建目录。
+
+首页按短边适配，背景蛇与游戏共享绘制逻辑。未配置 SNAKE_WS 的发行包只显示单机入口。菜单贴图已随项目提交，调整视觉时安装 cairocffi 和 Noto Sans CJK SC，再运行 `python3 tools/menu.py`。执行 `lua tests/menu.lua` 验证横屏、竖屏和方形窗口的按键区域。
