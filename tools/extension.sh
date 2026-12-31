@@ -25,7 +25,7 @@ web)
         sources+=("$LSOCKET/win_compat.c")
         libs+=(-lbcrypt -lws2_32 -liphlpapi)
         ext=dll ;;
-    macos) ext=dylib ;;
+    macos) libs+=(-lm); ext=dylib ;;
     android) libs+=(-llog) ;;
     linux) libs+=(-lm) ;;
     *) exit 2 ;;
