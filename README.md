@@ -2,6 +2,10 @@
 
 [在线试玩](https://hanxi.cc/soluna-snake/) · [下载 Nightly](https://github.com/hanxi/soluna-snake/releases/tag/nightly) · [联机与部署](docs/online.md)
 
+| 模式选择 | 单机游戏 | 在线游戏 |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/menu.png"><img src="docs/screenshots/menu.png" alt="首页选择在线或单机模式" width="280"></a> | <a href="docs/screenshots/offline.png"><img src="docs/screenshots/offline.png" alt="单机对局中白蛇在多条彩色 AI 蛇之间转向" width="280"></a> | <a href="docs/screenshots/online.png"><img src="docs/screenshots/online.png" alt="在线对局中白蛇转向收集橙点" width="280"></a> |
+
 用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。打开网页版需要 WebGPU。首页右下角的 GitHub 按钮通过 `soluna.url.open` 打开[项目仓库](https://github.com/hanxi/soluna-snake)。视觉设计参考 @awe0_io 的贪吃蛇视频。
 
 - **在线游戏**自动加入有空位的房间。默认每房最多 16 人，人数少时 AI 补位。地图大小为 4000 × 4000，越过边缘会从另一侧出现。死亡后可在原房间重生，联机时无法暂停。
