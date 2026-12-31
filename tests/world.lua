@@ -1,0 +1,30 @@
+local World=require "shared.world"
+local rules=require "shared.rules"
+math.randomseed(42)
+local w=World.new(0)
+local function spawn(id,x,y)
+    local s=w:spawn(id)
+    s.body=rules.snake(x,y,0,4).body
+    s.dx,s.dy=1,0
+    return s
+end
+local a=spawn(1,3998,100)
+local b=spawn(2,1000,1000)
+w:step()
+assert(a.body[1].x==2)
+local msg,base=w:snapshot()
+assert(not msg.base and #msg.snakes==2)
+for i=1,6 do w:step() end
+local diff=w:snapshot(base)
+assert(diff.base==1 and #diff.snakes[1].points==24)
+local second=World.new()
+assert(second.time==0 and not next(second.players))
+a.body=rules.snake(3997,100,0,4).body
+b.body=rules.snake(5,100,0,4).body
+w:step()
+assert(not w.players[1].snake and not w.players[2].snake)
+local c=w:spawn(1)
+assert(c.id~=a.id and w.players[1].life==c.id)
+w:remove(1)
+assert(not w.players[1] and #w.snakes==0)
+print("world snapshots, wrap, collision and respawn passed")

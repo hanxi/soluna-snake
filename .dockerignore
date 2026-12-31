@@ -1,0 +1,8 @@
+**
+!server/
+!server/*.lua
+!server/config
+!server/prepare.sh
+!shared/
+!shared/*.lua
+!shared/snake.sproto

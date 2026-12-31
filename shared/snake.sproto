@@ -1,0 +1,56 @@
+.Join {
+    version 0 : integer
+    resume 1 : binary
+}
+.Input {
+    seq 0 : integer
+    angle 1 : integer
+}
+.Client {
+    join 0 : Join
+    input 1 : Input
+    respawn 2 : integer
+    resync 3 : integer
+    ping 4 : integer
+    leave 5 : boolean
+}
+.Welcome {
+    player 0 : integer
+    room 1 : integer
+    resume 2 : binary
+    width 3 : integer
+    height 4 : integer
+}
+.Snake {
+    id 0 : integer
+    bot 1 : boolean
+    score 2 : integer
+    length2 3 : integer
+    angle 4 : integer
+    points 5 : binary
+    fresh 6 : boolean
+}
+.Food {
+    id 0 : integer
+    x 1 : integer
+    y 2 : integer
+    tier 3 : integer
+}
+.State {
+    tick 0 : integer
+    base 1 : integer
+    ack 2 : integer
+    snakes 3 : *Snake
+    removed 4 : *integer
+    food 5 : *Food
+    eaten 6 : *integer
+    life 7 : integer
+    dead 8 : boolean
+    score 9 : integer
+}
+.Server {
+    welcome 0 : Welcome
+    state 1 : State
+    pong 2 : integer
+    error 3 : string
+}

@@ -4,16 +4,8 @@ local function distance(a,b)
     return (a.x-b.x)^2+(a.y-b.y)^2
 end
 
--- Each sample records four world pixels of travel.
-local function snake(x,y,angle,segments)
-    local dx,dy=math.cos(angle),math.sin(angle)
-    local s={dx=dx,dy=dy,body={},length=1+(segments-1)*11}
-    for i=0,s.length-1 do
-        s.body[i+1]={x=x-i*4*dx,y=y-i*4*dy}
-    end
-    return s
-end
-
+local rules=require "shared.rules"
+local snake=rules.snake
 local function randomLength()
     local roll=math.random(100)
     if roll<=35 then return math.random(4,8) end
@@ -34,12 +26,7 @@ local function spawnBot(i)
     g.snakes[i]=snake(h.x+r*dx,h.y+r*dy,a+math.pi,randomLength())
 end
 
-g.foodTypes={
-    {scale=.70,points=5},
-    {scale=1,points=10},
-    {scale=1.35,points=20},
-    {scale=1.70,points=40},
-}
+g.foodTypes=rules.foodTypes
 
 local function addFood(x,y)
     local roll=math.random(100)
@@ -128,34 +115,6 @@ local function think(s)
     s.target=angle
 end
 
-local function turn(s)
-    if not s.target then return end
-    local a=math.atan(s.dy,s.dx)
-    local delta=(s.target-a+math.pi)%(2*math.pi)-math.pi
-    local limit=s==g.player and .15 or .075+.075/(1+#s.body/180)
-    a=a+math.max(-limit,math.min(limit,delta))
-    s.dx,s.dy=math.cos(a),math.sin(a)
-end
-
-local function crashed(s)
-    local h=s.body[1]
-    for _,other in ipairs(g.snakes) do
-        if other~=s then
-            -- Adjacent samples are four pixels apart. Skip only points
-            -- that cannot reach even the widest part of the body.
-            local i=1
-            while i<=#other.body do
-                local d=math.sqrt(distance(h,other.body[i]))
-                if d<39 then
-                    local radius=5+15*math.sqrt(math.min(1,(#other.body-i)/32))
-                    if d<19+radius then return true end
-                end
-                i=i+math.max(1,math.floor((d-39)/4))
-            end
-        end
-    end
-end
-
 local function tick()
     g.time=g.time+1
     if g.time%6==1 then
@@ -170,14 +129,14 @@ local function tick()
     end
     for _,s in ipairs(g.snakes) do
         local h=s.body[1]
-        turn(s)
+        rules.turn(s,s==g.player)
         s.previousTail=s.body[#s.body]
         table.insert(s.body,1,{x=h.x+s.dx*4,y=h.y+s.dy*4})
         if #s.body>s.length then table.remove(s.body) end
     end
     -- Resolve all contacts against the same snapshot, including head-on ties.
     local dead={}
-    for i,s in ipairs(g.snakes) do dead[i]=crashed(s) end
+    for i,s in ipairs(g.snakes) do dead[i]=rules.crashed(s,g.snakes,distance) end
     local event
     for i,s in ipairs(g.snakes) do
         if not dead[i] then

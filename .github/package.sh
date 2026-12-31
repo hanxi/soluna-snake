@@ -2,15 +2,24 @@ set -euo pipefail
 out="$RUNNER_TEMP/dist"
 mkdir -p "$out"
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-for file in main.game main.lua game.lua; do
-    unzip -p "$APK" "$file" | cmp - "$file"
+for file in main.game main.lua game.lua shared/rules.lua; do
+    unzip -p "$APK" "$file" | cmp - "engine/test/android/sample/package/$file"
 done
 cp "$APK" "$out/soluna-snake-android.apk"
 
+if [[ -n "$SNAKE_WS" ]]; then
+    export ENGINE="$PWD/engine"
+    source tools/deps.sh
+    sudo apt-get install -y gcc-mingw-w64-x86-64
+    TARGET=windows CC=x86_64-w64-mingw32-gcc OUT="$RUNNER_TEMP/native" bash tools/extension.sh
+    OUT="$RUNNER_TEMP/native" bash tools/extension.sh
+fi
 bash .github/web.sh
 (cd "$RUNNER_TEMP/game" && zip -qr "$out/soluna-snake-web.zip" .)
 mkdir "$RUNNER_TEMP/desktop"
-cp "$RUNNER_TEMP/game/main.zip" LICENSE "$RUNNER_TEMP/desktop/"
+bash tools/assets.sh "$RUNNER_TEMP/native-package"
+(cd "$RUNNER_TEMP/native-package" && zip -qr "$RUNNER_TEMP/desktop/main.zip" .)
+cp LICENSE "$RUNNER_TEMP/desktop/"
 cp engine/LICENSE "$RUNNER_TEMP/desktop/LICENSE.soluna"
 cd "$RUNNER_TEMP"
 gh release view nightly -R cloudwu/soluna --json assets --jq '.assets[] | select(.name | test("^soluna-(windows|linux|macos)-")) | [.digest[7:],.name] | join("  ")' > engine.sha256
@@ -19,6 +28,13 @@ sha256sum -c engine.sha256
 for platform in windows-amd64 macos-arm64 linux-amd64; do
     dir="soluna-snake-$platform"
     cp -r desktop "$dir"
+    if [[ -n "$SNAKE_WS" ]]; then
+        case $platform in
+            windows-*) cp native/snake_net.dll "$dir/" ;;
+            linux-*) cp native/snake_net.so "$dir/" ;;
+            macos-*) cp mac/snake_net.dylib "$dir/snake_net.so" ;;
+        esac
+    fi
     if [[ $platform == windows-* ]]; then
         cp "soluna-$platform.exe" "$dir/Pebble.exe"
     else

@@ -1,0 +1,6 @@
+[submodule "3rd/soluna-net"]
+	path = 3rd/soluna-net
+	url = https://github.com/hanxi/soluna-net.git
+[submodule "3rd/soluna-sproto"]
+	path = 3rd/soluna-sproto
+	url = https://github.com/hanxi/soluna-sproto.git

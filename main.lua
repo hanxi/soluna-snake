@@ -1,7 +1,11 @@
 local soluna = require "soluna"
 local file = require "soluna.file"
 local task = require "ltask"
-local g = assert(load(assert(file.load "game.lua"),"@game.lua","t"))()
+package.path="./?.lua;./3rd/soluna-net/?.lua;./3rd/soluna-sproto/?.lua;"..package.path
+local offline=assert(load(assert(file.load "game.lua"),"@game.lua","t"))()
+local g=offline
+local endpoint=os.getenv("SNAKE_WS") or (file.exist("endpoint.txt") and file.load("endpoint.txt"))
+local failure=0
 local args = ...
 local batch = args.batch
 local cb = {}
@@ -112,6 +116,7 @@ end)
 texture("dot",8,function(x,y)
     return string.char(132,153,186,byte(100*(3-math.sqrt(x*x+y*y))))
 end)
+if endpoint then require("client.labels")(texture) end
 soluna.preload(padded)
 local sprites=soluna.load_sprites(assets)
 local scale,width,height,cx,cy,padY
@@ -125,6 +130,20 @@ function cb.window_resize(w,h)
 end
 cb.window_resize(args.width,args.height)
 
+local function leave()
+    if g~=offline then g.close() end
+    g=offline
+    g.viewport(cx,cy)
+    g.reset()
+end
+local function switch()
+    if g~=offline then leave() return end
+    if not endpoint then return end
+    local ok,session=pcall(function() return require("client.start")(endpoint) end)
+    if ok then g=session
+    else print("Online unavailable",session) failure=3 end
+end
+
 local keys={[262]={1,0},[263]={-1,0},[264]={0,1},[265]={0,-1}}
 keys[87],keys[65],keys[83],keys[68]=keys[265],keys[263],keys[264],keys[262]
 local held={}
@@ -134,7 +153,8 @@ function cb.key(k,state)
     held[k]=true
     if keys[k] then g.steer(table.unpack(keys[k]))
     elseif k==32 or k==257 then toggle()
-    elseif k==82 then g.reset() end
+    elseif k==82 then leave()
+    elseif k==79 then switch() end
 end
 
 local dragging,mx,my=false,0,0
@@ -157,7 +177,8 @@ function cb.touch_moved(x,y)
 end
 function cb.touch_begin(x,y)
     local u,v=x/scale,y/scale
-    if (u-width+76)^2+(v-76)^2<58^2 then toggle()
+    if endpoint and math.abs(u-cx)<94 and math.abs(v-76)<36 then switch()
+    elseif (u-width+76)^2+(v-76)^2<58^2 then toggle()
     elseif (u-cx)^2+(v-padY)^2<145^2 then
         dragging=true
         cb.touch_moved(x,y)
@@ -218,7 +239,7 @@ local function snake(s,h,id,t)
         end
     end
     if count==0 then return end
-    local skin=skins[id]
+    local skin=skins[id] or skins[2+(id-2)%(#skins-1)]
     for j=1,#skin do
         local k=(j-1)/(#skin-1)
         for i=1,count,id==1 and 1 or 2 do
@@ -273,6 +294,8 @@ function cb.frame()
     local dt=math.min(0.1,(now-last)/100)
     last=now
     sound(g.update(dt))
+    failure=math.max(0,failure-dt)
+    if g.error then print("Online disconnected",g.error) leave() failure=3 end
     if not dragging then
         local k=math.exp(-18*dt)
         sx,sy=sx*k,sy*k
@@ -295,14 +318,21 @@ function cb.frame()
         end
     end
     for i=2,#g.snakes do snake(g.snakes[i],h,i,t) end
-    if g.death then scatter() else snake(g.player,h,1,t) end
+    if g.death then scatter() elseif not g.dead then snake(g.player,h,1,t) end
     batch:layer()
 
     digits(g.score,58,58,.66)
     digits(g.best,52,116,.29)
-    draw("padShadow",width-76,76,.72)
-    draw("pad",width-76,76,.72)
-    draw(({ready="play",paused="play",run="pause"})[g.state] or "retry",width-76,76,.72)
+    if endpoint then
+        local label=g==offline and (failure>0 and "OFFLINE" or "ONLINE")
+            or (g.state=="connecting" and "WAIT" or "EXIT")
+        draw(label,cx,76)
+    end
+    if g==offline or g.dead then
+        draw("padShadow",width-76,76,.72)
+        draw("pad",width-76,76,.72)
+        draw(({ready="play",paused="play",run="pause"})[g.state] or "retry",width-76,76,.72)
+    end
     draw("well",cx,padY)
     draw("padShadow",cx+sx,padY+sy)
     draw("pad",cx+sx,padY+sy)

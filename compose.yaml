@@ -1,0 +1,21 @@
+services:
+  game:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      MAX_PLAYERS: ${MAX_PLAYERS:-16}
+      MIN_SNAKES: ${MIN_SNAKES:-9}
+      MAX_ROOMS: ${MAX_ROOMS:-8}
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://hanxi.cc}
+    networks:
+      tunnel:
+        aliases: [pebble-snake]
+networks:
+  tunnel:
+    external: true
+    name: ${TUNNEL_NETWORK:-cloudflared_default}

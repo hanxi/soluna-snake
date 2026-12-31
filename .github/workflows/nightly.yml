@@ -4,6 +4,8 @@ on:
     - cron: '0 19 * * *'
   workflow_dispatch:
 
+env:
+  SNAKE_WS: ${{ vars.SNAKE_WS }}
 permissions:
   contents: read
 concurrency:
@@ -11,13 +13,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  mac-extension:
+    if: github.ref == 'refs/heads/main' && vars.SNAKE_WS != ''
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - run: |
+          source tools/deps.sh
+          TARGET=macos OUT="$RUNNER_TEMP/mac" bash tools/extension.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-extension
+          path: ${{ runner.temp }}/mac/snake_net.dylib
   build:
-    if: github.ref == 'refs/heads/main'
+    needs: mac-extension
+    if: always() && github.ref == 'refs/heads/main' && (needs.mac-extension.result == 'success' || needs.mac-extension.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
+          submodules: true
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
@@ -25,14 +43,33 @@ jobs:
           ref: dd6bd83bcd5abd321475b2fce1d5e482106445a8
           path: engine
           persist-credentials: false
+      - uses: mymindstorm/setup-emsdk@v14
+        if: vars.SNAKE_WS != ''
+        with:
+          version: 4.0.17
+      - name: Install schema compiler dependencies
+        if: vars.SNAKE_WS != ''
+        run: sudo apt-get update && sudo apt-get install -y lua5.4 lua-lpeg
       - name: Prepare Android game
         run: |
           project=engine/test/android/sample
           mv "$project/package" "$RUNNER_TEMP/sample-package"
           mkdir "$project/package"
-          cp -r main.game main.lua game.lua art LICENSE "$project/package/"
+          if [[ -n "$SNAKE_WS" ]]; then
+            export ENGINE="$PWD/engine"
+            source tools/deps.sh
+          fi
+          bash tools/assets.sh "$project/package"
+          cp LICENSE "$project/package/"
           cp engine/LICENSE "$project/package/LICENSE.soluna"
           sed -i 's/org.soluna.demo/cc.hanxi.solunasnake/;s/android:label="Soluna"/android:label="Pebble Snake"/' "$project/AndroidManifest.xml"
+      - if: vars.SNAKE_WS != ''
+        run: bash .github/android-net.sh
+      - if: vars.SNAKE_WS != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: mac-extension
+          path: ${{ runner.temp }}/mac
       - uses: ./engine/.github/actions/soluna
         id: android
         with:

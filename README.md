@@ -41,3 +41,11 @@ soluna main.game
 ## 许可
 
 项目代码和原创美术采用 [MIT 许可证](LICENSE)。Soluna 运行时的许可见 [web/LICENSE](web/LICENSE)。
+
+## 在线模式
+
+网络与协议依赖采用 Git 子模块 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。本地构建在线版前执行 `git submodule update --init`。
+
+配置了游戏服务器的版本可按 O 或点击顶部 ONLINE 快速加入。方向键、WASD 和摇杆控制转向，死亡后按空格或点击重试可在原房间重生。按 O 或点击 EXIT 返回单机。每房最多 16 人，人少时 AI 补位。
+
+服务端使用 Skynet 和 Docker Compose，复用现有 Cloudflare Tunnel。设置仓库变量 `SNAKE_WS` 后，Web 和 Nightly 构建会加入在线功能。未配置时保持单机。详见[部署与验证](docs/online.md#复用现有-cloudflare-tunnel)和[协议定义](shared/snake.sproto)。
