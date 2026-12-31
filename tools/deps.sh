@@ -16,6 +16,7 @@ export SKYNET=${SKYNET:-"$RUNNER_TEMP/skynet"}
 export LSOCKET=${LSOCKET:-"$RUNNER_TEMP/lsocket"}
 export MBEDTLS=${MBEDTLS:-"$RUNNER_TEMP/mbedtls"}
 fetch_dep "$ENGINE" cloudwu/soluna dd6bd83bcd5abd321475b2fce1d5e482106445a8
+git -C "$ENGINE" submodule update --init --depth=1 3rd/lua
 fetch_dep "$SKYNET" cloudwu/skynet "$(sed -n 's/^ARG SKYNET_REV=//p' server/Dockerfile)"
 if [[ ${TARGET:-linux} != web ]]; then
     fetch_dep "$LSOCKET" cloudwu/lsocket 8e7752c5b06b889e2d7f91ebff769e0b2b70574d
