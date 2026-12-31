@@ -14,6 +14,7 @@ cc -fPIC -shared -O2 -I"$SKYNET/3rd/lua" 3rd/soluna-sproto/3rd/sproto/{sproto,ls
 lua="$SKYNET/3rd/lua/lua"
 "$lua" test.lua
 "$lua" tests/world.lua
+"$lua" tests/ranking.lua
 "$lua" tests/menu.lua
 "$lua" tests/steering.lua
 "$lua" 3rd/soluna-net/test.lua
@@ -29,5 +30,5 @@ for attempt in {1..50}; do
     if curl -s --max-time 1 -o /dev/null "http://$BIND:$PORT/"; then break; fi
     sleep .1
 done
-"$lua" tests/online.lua "ws://$BIND:$PORT/ws/v1" "$MAX_PLAYERS"
-"$lua" tests/client.lua "ws://$BIND:$PORT/ws/v1"
+"$lua" tests/online.lua "ws://$BIND:$PORT/ws/v2" "$MAX_PLAYERS"
+"$lua" tests/client.lua "ws://$BIND:$PORT/ws/v2"

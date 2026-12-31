@@ -11,8 +11,9 @@ function M.hit(x,y,width,height,online)
     local function inside(center)
         return math.max(0,math.abs(x)-149)^2+(y-center)^2<=54^2
     end
-    if online and inside(80) then return "online" end
-    if inside(online and 221 or 100) then return "offline" end
+    if online and math.max(0,math.abs(x)-164)^2+y*y<=38^2 then return "nickname" end
+    if online and inside(118) then return "online" end
+    if inside(online and 254 or 100) then return "offline" end
 end
 
 -- Use the same trail renderer and pearl lighting as a live game.
@@ -39,7 +40,7 @@ local fruit={
     {-257,198,.82},{-108,347,.95},{258,310,.7},{22,-345,.7},
 }
 
-function M.draw(batch,draw,snake,w,h,t,online,failed,pressed)
+function M.draw(batch,draw,snake,w,h,t,online,failed,pressed,scale)
     local k=layout(h)
     batch:layer(k,w/2,h/2)
     local x,y=w/(2*k),h/(2*k)
@@ -53,18 +54,21 @@ function M.draw(batch,draw,snake,w,h,t,online,failed,pressed)
         draw("fruitShade",p[1],p[2],p[3])
         draw("fruit",p[1],p[2]-4+3*math.sin(t*1.6+i),p[3])
     end
+    batch:layer(1,0,online and -54 or 0)
     local wave=.24*math.sin(t*1.8)
     ribbon(batch,snake,1,-35,-222,1.72,-.1,wave)
     draw("fruitShade",168,-236,1.7)
     draw("fruit",168,-244+wave*12,1.7)
     draw("wordmark",0,-68,.5)
+    batch:layer()
+    if online then online.field(batch,draw,t,k*scale,w*scale/2,h*scale/2) end
     local function mode(name,y)
         local down=pressed==name
         draw(name,0,y+(down and 4 or 0),down and .48 or .5)
     end
-    if online then mode("online",80) end
-    mode("offline",online and 221 or 100)
-    if failed then draw("unavailable",0,316,.5) end
+    if online then mode("online",118) end
+    mode("offline",online and 254 or 100)
+    if failed then draw("unavailable",0,348,.5) end
     batch:layer()
 end
 return M

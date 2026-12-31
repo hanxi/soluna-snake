@@ -1,6 +1,6 @@
 local net=require "net"
 local codec=require "server.codec"
-local endpoint=assert(arg[1],"usage: online.lua ws://127.0.0.1:8080/ws/v1 (MAX_PLAYERS=2)")
+local endpoint=assert(arg[1],"usage: online.lua ws://127.0.0.1:8080/ws/v2 (MAX_PLAYERS=2)")
 local clients={}
 local function send(c,msg)
     assert(c.ws:send_binary(codec:pencode("Client",msg)))
@@ -9,7 +9,7 @@ local function connect(token)
     local c={}
     c.ws=assert(net.websocket{
         url=endpoint,
-        on_open=function() send(c,{join={version=1,resume=token}}) end,
+        on_open=function() send(c,{join={version=2,resume=token,name=token and "改名" or "小蛇88"}}) end,
         on_message=function(_,data,kind)
             assert(kind=="binary")
             local msg=codec:pdecode("Server",data)
@@ -33,14 +33,30 @@ local function wait(check)
         assert(os.time()<untilTime,"timed out")
     until check()
 end
+local function rejected(join,expected)
+    local reason
+    local ws=assert(net.websocket{
+        url=endpoint,
+        on_open=function(c) assert(c:send_binary(codec:pencode("Client",{join=join}))) end,
+        on_message=function(_,data) reason=codec:pdecode("Server",data).error end,
+    })
+    wait(function() ws:update(.001) return reason end)
+    ws:close()
+    assert(reason==expected)
+end
+rejected({version=1,name="旧版"},"VERSION")
+rejected({version=2},"BAD_NAME")
+rejected({version=2,name="bad name"},"BAD_NAME")
 local a=connect()
 wait(function() return a.s end)
-assert(#a.w.resume==32 and not a.s.base)
+assert(#a.w.resume==32 and not a.s.base and a.w.capacity==tonumber(arg[2]))
+wait(function() return a.s.base end)
+assert(not a.s.players and not a.s.ranks)
 send(a,{input={seq=1,angle=65535}})
 wait(function() return a.s.ack==1 end)
 local b=connect()
 wait(function() return b.s end)
-assert(a.w.room==b.w.room)
+assert(a.w.room==b.w.room and #b.s.players==2 and #b.s.ranks==2)
 for i=3,tonumber(arg[2]) or 2 do
     local extra=connect()
     wait(function() return extra.s end)
@@ -54,8 +70,14 @@ a.ws:close()
 a=connect(old.resume)
 wait(function() return a.s end)
 assert(a.w.player==old.player and a.w.resume~=old.resume and not a.s.base)
+local found=false
+for _,p in ipairs(a.s.players) do
+    if p.id==old.player then found=p.name=="小蛇88" end
+end
+assert(found)
 wait(function() return a.s.base end)
 send(a,{resync=a.s.tick})
 wait(function() return not a.s.base end)
+assert(#a.s.ranks==a.w.capacity and #a.s.players==a.w.capacity)
 for _,client in ipairs(clients) do client.ws:close() end
 print("binary WS, join, overflow, input, resume and resync passed")

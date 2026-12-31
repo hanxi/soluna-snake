@@ -40,7 +40,7 @@ function World:spawn(player)
     end
     s.id,s.player,s.score=self:id(),player,0
     self.snakes[#self.snakes+1]=s
-    if player then self.players[player]={snake=s,life=s.id,score=0,ack=0} end
+    if player then self.players[player]={snake=s,life=s.id,score=0,ack=0,scored=self.time} end
     return s
 end
 
@@ -100,6 +100,7 @@ function World:step()
         else table.remove(self.food,i) end
         if winner then
             winner.score=winner.score+kind.points
+            if winner.player then self.players[winner.player].scored=self.time end
             winner.length=math.min(4096,winner.length+11*kind.points/10)
             table.remove(self.food,i)
         end

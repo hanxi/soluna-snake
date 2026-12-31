@@ -6,6 +6,7 @@ local offline=assert(load(assert(file.load "game.lua"),"@game.lua","t"))()
 local g=offline
 local endpoint=os.getenv("SNAKE_WS") or (file.exist("endpoint.txt") and file.load("endpoint.txt"))
 local menu=require "client.menu"
+local social=endpoint and require "client.social"
 local choosing,failure=true,0
 local args = ...
 local batch = args.batch
@@ -19,7 +20,7 @@ local function toggle()
     g.toggle()
     sound("tap")
 end
-local names={"bead","beadShade","eye","fruit","fruitShade","play","pause","retry","online","offline","home","button","github","score","joining","unavailable","wordmark"}
+local names={"bead","beadShade","eye","fruit","fruitShade","play","pause","retry","online","offline","nickname","home","button","github","score","joining","unavailable","wordmark"}
 for i=0,9 do names[#names+1]=tostring(i) end
 local image=require "soluna.image"
 local padded={}
@@ -143,6 +144,8 @@ local function leave()
     choosing=true
 end
 local function choose(mode)
+    if mode=="nickname" then social.edit() return end
+    if social then social.finish() end
     if not mode then return end
     pressed=nil
     failure=0
@@ -153,7 +156,7 @@ local function choose(mode)
         choosing=false
         g.toggle()
     elseif endpoint then
-        local ok,session=pcall(function() return require("client.start")(endpoint) end)
+        local ok,session=pcall(function() return require("client.start")(endpoint,social.name) end)
         if ok then g,choosing=session,false
         else print("Online unavailable",session) failure=3 end
     end
@@ -162,7 +165,11 @@ end
 local keys={[262]={1,0},[263]={-1,0},[264]={0,1},[265]={0,-1}}
 keys[87],keys[65],keys[83],keys[68]=keys[265],keys[263],keys[264],keys[262]
 local held={}
+function cb.char(value)
+    if choosing and social then social.char(value) end
+end
 function cb.key(k,state)
+    if choosing and social and social.key(k,state) then return end
     if state~=1 then held[k]=nil; return end
     if held[k] then return end
     held[k]=true
@@ -183,6 +190,7 @@ local function hit(x,y)
     if choosing then return menu.hit(u,v,width,height,endpoint) end
     if (u-width+76)^2+(v-76)^2<54^2 then return "home" end
     if (g==offline or g.dead) and (u-width+192)^2+(v-76)^2<54^2 then return "toggle" end
+    if g~=offline and social.hit(g,u,v,width,height) then return "board" end
 end
 function cb.touch_moved(x,y)
     if pressed and hit(x,y)~=pressed then pressed=nil end
@@ -204,6 +212,7 @@ end
 function cb.touch_begin(x,y)
     local u,v=x/scale,y/scale
     pressed=hit(x,y)
+    if choosing and not pressed and social then social.finish() end
     if pressed or choosing then return end
     if (u-cx)^2+(v-padY)^2<145^2 then
         dragging=true
@@ -219,6 +228,7 @@ function cb.touch_end(x,y)
     if not action or (x and y and hit(x,y)~=action) then return end
     if choosing then choose(action)
     elseif action=="home" then leave() sound("tap")
+    elseif action=="board" then g.expanded=not g.expanded sound("tap")
     elseif action=="toggle" then toggle() end
 end
 function cb.mouse_move(x,y)
@@ -338,7 +348,7 @@ function cb.frame()
     last=now
     if choosing then
         batch:layer(scale,0,0)
-        menu.draw(batch,draw,snake,width,height,now/100,endpoint,failure>0,pressed)
+        menu.draw(batch,draw,snake,width,height,now/100,social,failure>0,pressed,scale)
         button("github","github",width-76,height-76)
         batch:layer()
         failure=math.max(0,failure-dt)
@@ -369,6 +379,7 @@ function cb.frame()
     end
     for i=2,#g.snakes do snake(g.snakes[i],h,i,t) end
     if g.death then scatter() elseif not g.dead then snake(g.player,h,1,t) end
+    if g~=offline then social.tags(batch,g,h,cx,cy) end
     batch:layer()
 
     draw("score",169,76,.5)
@@ -388,6 +399,7 @@ function cb.frame()
         batch:add(sprites.direction)
         batch:layer()
     end
+    if g~=offline then social.board(batch,g,width,height) end
     batch:layer()
 end
 return cb

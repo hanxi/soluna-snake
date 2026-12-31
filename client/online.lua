@@ -91,8 +91,17 @@ local function apply(g,state,clock)
             for i=1,math.min(#old.body,s.length2//2-#body) do body[#body+1]=old.body[i] end
         end
         local a=s.angle*tau/65536
-        trails[s.id]={body=body,old=old and old.body,dx=math.cos(a),dy=math.sin(a),id=s.id}
+        trails[s.id]={body=body,old=old and old.body,dx=math.cos(a),dy=math.sin(a),id=s.id,score=s.score}
     end
+    if state.players then
+        g.players,g.names,g.count={},{},0
+        for _,p in ipairs(state.players) do
+            g.players[p.id]=p
+            if p.online then g.count=g.count+1 end
+            if not p.final and p.id~=g.id then g.names[p.life]=p.name end
+        end
+    end
+    if state.ranks then g.ranks=state.ranks end
     if g.life~=state.life then g.pending={} g.target=nil g.player.id=nil end
     g.life,g.tick=state.life,state.tick
     g.state=state.dead and "over" or "run"
@@ -123,7 +132,7 @@ local function render(g,dt)
     local snakes={g.player}
     for id,s in pairs(g.trails) do
         if id~=g.life then
-            local view={body={},dx=s.dx,dy=s.dy}
+            local view={body={},dx=s.dx,dy=s.dy,name=g.names and g.names[id]}
             local k=math.min(1,g.age*10)
             for i,p in ipairs(s.body) do
                 local v=project(p)
@@ -140,7 +149,7 @@ local function render(g,dt)
     g.snakes=snakes
 end
 
-return function(endpoint,codec,ca)
+return function(endpoint,codec,ca,name)
     local g={score=0,best=0,state="connecting",time=0,accumulator=0,foodTypes=rules.foodTypes,
         food={},snakes={},player=rules.snake(0,0,0,4),camera={x=0,y=0},pending={}}
     local conn,token,seq,clock,retry,last,attempts,dirty,nextInput
@@ -160,13 +169,14 @@ return function(endpoint,codec,ca)
         local err
         conn,err=net.websocket{
             url=endpoint,ca_pem=ca,max_message=1024*1024,
-            on_open=function() g.send{join={version=1,resume=token}} end,
+            on_open=function() g.send{join={version=2,resume=token,name=name}} end,
             on_message=function(_,data,kind)
                 if kind~="binary" then return lost("unexpected text") end
                 local msg=codec:pdecode("Server",data)
                 last=clock
                 if msg.welcome then
                     local w=msg.welcome
+                    g.id,g.capacity=w.player,w.capacity
                     g.width,g.height,token,g.room=w.width,w.height,w.resume,w.room
                     dirty=g.target~=nil
                 elseif msg.state then

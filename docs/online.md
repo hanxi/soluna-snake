@@ -1,6 +1,6 @@
 # Pebble Snake 联机指南
 
-[网页版](https://hanxi.cc/soluna-snake/) 由 GitHub Pages 托管。游戏通过 `wss://snake.hanxi.cc/ws/v1` 连接 Skynet。首页和单机模式不会建立游戏连接。未打包服务器地址时仅显示单机入口。
+[网页版](https://hanxi.cc/soluna-snake/) 由 GitHub Pages 托管。游戏通过 `wss://snake.hanxi.cc/ws/v2` 连接 Skynet。首页和单机模式不会建立游戏连接。未打包服务器地址时仅显示单机入口。
 
 ## 加入与退出
 
@@ -10,6 +10,14 @@
 
 [客户端](../client/online.lua) 超过 5 秒没收到消息会尝试重连。网关发现意外断开后保留席位 10 秒，蛇继续移动。恢复成功后换发令牌并发送全量状态。收到 `RESUME_EXPIRED` 时清空旧令牌重新匹配。连续连接失败会返回首页。恢复令牌仅存内存，不能放进 URL 或日志。
 
+## 昵称与排行榜
+
+首页昵称默认随机生成。点击昵称后直接输入即可替换，退格键删除，Enter 或点击别处保存，Esc 取消。清空后确认会沿用原名。客户端和网关共享[昵称校验](../shared/nickname.lua)，接受 1～12 个基本汉字、ASCII 字母或数字。允许重名，玩家身份按服务器分配的 id 区分。恢复席位时使用原昵称。
+
+[Soluna 输入与绘制](../client/social.lua) 使用 char、key 和 IME 定位接口，Android 暂用引擎现有基础输入。联机包内附 Noto Sans SC。原生端写入 `soluna.gamedir("PebbleSnake")` 下的 nickname 文件，Web 端保存到当前站点 localStorage。存储不可用时仅本次运行有效。昵称会显示给同房玩家。
+
+[房间排名](../server/ranking.lua) 只统计真人，按本次生命得分降序，平分时先达到该分数者优先，同一步再按玩家 id 排序。阵亡者保留得分直到重生，断线保留期内标记离线且不计入在线人数。主动退出或席位过期时移除。窄屏默认显示前三，宽屏前五，自己未上榜时追加个人名次。点击榜单展开或收起。地图上只标注其他真人蛇。
+
 ## 网络与协议
 
 - [soluna-net](https://github.com/hanxi/soluna-net) 的 Lua 入口为 `require "net"`。调用 `net.websocket(opts)` 后逐帧调用 `ws:update(dt)`，在 `on_open` 中发送二进制 Join。客户端通过 `on_message(c, bytes, kind)` 接收消息，退出时调用 `ws:close()`。
@@ -18,23 +26,26 @@
 
 ## 传输和状态恢复
 
-本地直接运行网关时可用 `ws://localhost:8080/ws/v1`，默认 Compose 配置不映射宿主机端口。一次完整 WS 二进制消息承载一次 sp:pencode("Client", t) 或 sp:pencode("Server", t)，接收侧用对应 pdecode。无需额外长度头。每个信封恰有一个有效字段，按连接阶段校验。协议主版本由路径和 Join.version 双重确认。新增可选字段使用新 tag，永不复用旧 tag。
+本地直接运行网关时可用 `ws://localhost:8080/ws/v2`，默认 Compose 配置不映射宿主机端口。一次完整 WS 二进制消息承载一次 sp:pencode("Client", t) 或 sp:pencode("Server", t)，接收侧用对应 pdecode。无需额外长度头。每个信封恰有一个有效字段，按连接阶段校验。协议主版本由路径和 Join.version 双重确认。新增可选字段使用新 tag，永不复用旧 tag。
 
 | 方向 | 字段 | 语义 |
 | --- | --- | --- |
-| 上行 | join | 首包，version 为 1，可带 resume |
+| 上行 | join | 首包，version 为 2，必填 name，可带 resume |
 | 上行 | input | seq 从 1 递增，angle 为弧度转一圈 65536 单位的无符号整数，0 朝右，正向沿屏幕顺时针 |
 | 上行 | respawn | 携带死亡时的 life，重复请求忽略 |
 | 上行 | leave | true 表示主动退出，立即释放席位 |
 | 上行 | resync | 携带最后成功应用的 tick，要求全量 |
 | 双向 | ping / pong | 客户端每 15 秒发送时间戳，网关原值返回。网关超过 45 秒未收到客户端消息会断开 |
-| 下行 | welcome | 玩家 id、房间 id、新令牌、地图尺寸。每次连接清空预测队列并重置 seq |
+| 下行 | welcome | 玩家 id、房间 id、新令牌、地图尺寸、房间容量 capacity。每次连接清空预测队列并重置 seq |
 | 下行 | state | tick、当前连接最后已应用输入 ack、本人 life/dead/score 和世界变化 |
-| 下行 | error | 稳定错误码，例如 BAD_PACKET、VERSION、BUSY、RESUME_EXPIRED |
+| 下行 | error | 稳定错误码，例如 BAD_NAME、BAD_PACKET、VERSION、BUSY、RESUME_EXPIRED |
 
 服务端 60 Hz 固定步长，使用单调时间累积推进，不能把 Skynet 的百分之一秒计时直接取整成固定 2 个时间单位。每次最多追赶 4 步，超出部分丢弃。每 6 步发送一次 State。客户端方向变化时最多 20 Hz 上报，期间合并为最新值。服务端每步使用最新有效方向。本地蛇以 60 Hz 持续响应最新方向，蛇身和镜头按同一进度插值。收到快照后移除已确认的输入，按发送时间逐步重放尚未确认的方向（最多 36 步），按地图最短距离计算位置偏差，每步最多修正 1 像素。快照中断超过 400 ms 时暂停预测。重生或快照中断超过 1 秒时重新对齐服务器轨迹。其他蛇在前后两帧快照间按 100 ms 插值。
 
 ### 全量与增量
+
+- v2 仅接受 `/ws/v2`。全量 State 带 players 和 ranks。成员、连接或生命状态变化时同步玩家列表，顺序或名单变化时同步排名。未发送相应字段的增量沿用缓存。
+- Player.life 对应 Snake.id，存活玩家复用 Snake.score，死亡后使用 Player.final。ranks 按名次列出玩家 id。榜单与分数使用同一份快照。
 
 - base 缺省表示全量，清空蛇和食物缓存再应用。增量 base 必须等于上次应用的 tick，否则停用增量并只发一次 resync，直到全量到达。Join、重连和重同步都走同一全量路径。
 - Snake.id 在一条生命内固定，新生命分配新蛇 id。真人以 Welcome.player 为稳定玩家 id，State.life 为本人当前或刚死亡的蛇 id。死亡后 removed 移除旧蛇，重生由 fresh 创建新蛇。
@@ -49,17 +60,17 @@
 ### 复用现有 Cloudflare Tunnel
 
 1. 确认现有 cloudflared 容器的网络。默认使用 cloudflared_default，可用 TUNNEL_NETWORK 覆盖。在仓库根执行 `docker compose up -d --build`。Compose 仅启动 game 服务，使用网络别名 pebble-snake，不发布宿主机端口。隧道凭据继续由原连接器管理。
-2. 在现有 Tunnel 的公开应用路由中新增游戏子域名，例如 snake.hanxi.cc。服务类型选择 HTTP，目标为 `http://pebble-snake:8080`。保留请求路径。公网 TLS 在 Cloudflare 边缘终止，最后一段走同机 Docker 网络。网关仅接受 /ws/v1，浏览器来源默认 https://hanxi.cc，可用 WEB_ORIGIN 覆盖。
-3. 在 GitHub Actions 仓库变量 SNAKE_WS 填写实际地址，例如 `wss://snake.hanxi.cc/ws/v1`，重新运行 Publish game 和 Nightly。未配置时只打包单机，现有静态托管地址不变。勿在客户端设置 Tunnel Token。
+2. 在现有 Tunnel 的公开应用路由中新增游戏子域名，例如 snake.hanxi.cc。服务类型选择 HTTP，目标为 `http://pebble-snake:8080`。保留请求路径。公网 TLS 在 Cloudflare 边缘终止，最后一段走同机 Docker 网络。网关仅接受 /ws/v2，浏览器来源默认 https://hanxi.cc，可用 WEB_ORIGIN 覆盖。
+3. 在 GitHub Actions 仓库变量 SNAKE_WS 填写实际地址，例如 `wss://snake.hanxi.cc/ws/v2`，重新运行 Publish game 和 Nightly。未配置时只打包单机，现有静态托管地址不变。勿在客户端设置 Tunnel Token。
 4. 验证公网返回 101 且收到 Welcome 和 State。用 `docker compose logs game` 查看房间进程。服务重启会失去所有房间。停服使用 `docker compose down`，外部网络和已有连接器独立保留。
 
 ### 本地验证
 
 Linux 需要 git、C 编译器、make、autoconf、curl。指定一个全新的临时构建目录，在根目录运行 `RUNNER_TEMP="$BUILD_DIR" bash tools/test-online.sh`。脚本下载固定版本依赖并在回环地址启动测试服，退出时停止进程。PORT 默认 18286。
 
-单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。菜单测试用 `lua tests/menu.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
+单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。昵称和排序测试用 `lua tests/ranking.lua`，菜单测试用 `lua tests/menu.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
 
-构建 Web 另需 Emscripten 4.0.17、Lua 5.4、LPeg 和 zip。设置 RUNNER_TEMP、GITHUB_SHA、SNAKE_WS 后执行 `bash .github/web.sh`，产物位于 RUNNER_TEMP/game。本地 HTTP 页面可连接 ws://127.0.0.1:8080/ws/v1，需将服务端 WEB_ORIGIN 设为页面的完整来源。HTTPS 页面使用 WSS。
+构建 Web 另需 Emscripten 4.0.17、Lua 5.4、LPeg 和 zip。设置 RUNNER_TEMP、GITHUB_SHA、SNAKE_WS 后执行 `bash .github/web.sh`，产物位于 RUNNER_TEMP/game。本地 HTTP 页面可连接 ws://127.0.0.1:8080/ws/v2，需将服务端 WEB_ORIGIN 设为页面的完整来源。HTTPS 页面使用 WSS。
 
 
 ## 客户端构建
@@ -73,7 +84,7 @@ Linux 本机准备 PATH 中的 soluna、Git、GCC、Ninja、Lua 5.4、LPeg、Pyt
 ~~~bash
 mkdir -p tmp
 export RUNNER_TEMP=$(mktemp -d "$PWD/tmp/build-XXXXXX")
-export SNAKE_WS=wss://snake.hanxi.cc/ws/v1
+export SNAKE_WS=wss://snake.hanxi.cc/ws/v2
 export GITHUB_SHA=$(git rev-parse HEAD)
 source tools/deps.sh
 OUT="$RUNNER_TEMP/desktop" TARGET=linux bash tools/extension.sh

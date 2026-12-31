@@ -49,8 +49,10 @@ local function leave(c)
         skynet.send(p.room.service,"lua","offline",p.id)
     end
 end
+local nickname=require "shared.nickname"
 local function join(c,j)
-    if j.version~=1 then return "VERSION" end
+    if j.version~=2 then return "VERSION" end
+    if not nickname.valid(j.name) then return "BAD_NAME" end
     local p
     if j.resume then
         p=tokens[j.resume]
@@ -71,13 +73,13 @@ local function join(c,j)
             if not ok then rooms[r.id]=nil return "BUSY" end
             r.service=service
         end
-        p={id=uid(),room=r}
+        p={id=uid(),room=r,name=j.name}
         players[p.id]=p
     end
     p.token,p.conn,p.expires=assert(random:read(32)),c,nil
     tokens[p.token],c.player=p,p
-    skynet.send(p.room.service,"lua","join",p.id,c.id)
-    send(c.fd,{welcome={player=p.id,room=p.room.id,resume=p.token,width=4000,height=4000}})
+    skynet.send(p.room.service,"lua","join",p.id,c.id,p.name)
+    send(c.fd,{welcome={player=p.id,room=p.room.id,resume=p.token,width=4000,height=4000,capacity=limit}})
 end
 local function message(c,data,kind)
     if kind~="binary" or #data>1024 then return "BAD_PACKET" end

@@ -1,6 +1,7 @@
 .Join {
     version 0 : integer
     resume 1 : binary
+    name 2 : string
 }
 .Input {
     seq 0 : integer
@@ -20,6 +21,7 @@
     resume 2 : binary
     width 3 : integer
     height 4 : integer
+    capacity 5 : integer
 }
 .Snake {
     id 0 : integer
@@ -36,6 +38,13 @@
     y 2 : integer
     tier 3 : integer
 }
+.Player {
+    id 0 : integer
+    name 1 : string
+    life 2 : integer
+    online 3 : boolean
+    final 4 : integer
+}
 .State {
     tick 0 : integer
     base 1 : integer
@@ -47,6 +56,8 @@
     life 7 : integer
     dead 8 : boolean
     score 9 : integer
+    players 10 : *Player
+    ranks 11 : *integer
 }
 .Server {
     welcome 0 : Welcome

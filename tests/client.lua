@@ -1,5 +1,5 @@
 local online=require "client.online"
-local g=online(assert(arg[1]),require "server.codec")
+local g=online(assert(arg[1]),require "server.codec",nil,"转弯99")
 local start=os.time()
 local function until_true(check)
     while not check() do
@@ -10,6 +10,7 @@ local function until_true(check)
     end
 end
 until_true(function() return g.state=="run" end)
+assert(g.players[g.id].name=="转弯99" and g.ranks[1])
 local tick=g.tick
 g.steer(0,1)
 until_true(function() return g.tick>=tick+12 and not g.pending[1] end)

@@ -41,9 +41,23 @@ async function start() {
     return [name,new Uint8Array(await response.arrayBuffer())]
   }))
   canvas.focus()
+  let fs
   await createApp({
     canvas, arguments:["zipfile=/main.zip:/asset.zip"],
-    preRun:[m => files.forEach(([name,data]) => m.FS.writeFile("/"+name,data))],
+    preRun:[m => {
+      files.forEach(([name,data]) => m.FS.writeFile("/"+name,data))
+      try {
+        const name=localStorage.getItem("pebble.nickname")
+        if (name) m.FS.writeFile("/nickname",name)
+      } catch {}
+      fs=m.FS
+    }],
+    print(message) {
+      if (!message.endsWith("[Pebble] nickname saved")) return console.log(message)
+      try {
+        localStorage.setItem("pebble.nickname",fs.readFile("/nickname",{encoding:"utf8"}))
+      } catch {}
+    },
     printErr(message) {
       console.error(message)
       if (/device was destroyed|\[ERROR\]/i.test(message)) status.textContent=message
