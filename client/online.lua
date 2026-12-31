@@ -3,14 +3,34 @@ local rules=require "shared.rules"
 local tau=2*math.pi
 local function delta(d,size) return (d+size/2)%size-size/2 end
 
--- Keep the displayed trail in continuous coordinates, even across map seams.
--- Snapshots correct position, never replay input packets as simulation steps.
-local function reconcile(g,me)
+-- An input can span several world ticks. Replay its duration, not one
+-- turn per packet. Bound extrapolation when acknowledgements stop.
+local function estimate(g,me,clock)
+    local h=me.body[1]
+    local x,y=h.x,h.y
+    local first=g.pending[1]
+    if not first then return x,y end
+    local s={dx=me.dx,dy=me.dy}
+    local steps=math.min(36,math.floor((clock-first.sent)*60+.5))
+    local index=1
+    for i=steps,1,-1 do
+        local time=clock-i/60
+        while g.pending[index+1] and g.pending[index+1].sent<=time do
+            index=index+1
+        end
+        s.target=g.pending[index].angle*tau/65536
+        rules.turn(s,true)
+        x,y=x+4*s.dx,y+4*s.dy
+    end
+    return x,y
+end
+
+-- Keep the displayed trail continuous across packets and map seams.
+local function reconcile(g,me,clock)
     local player=g.player
-    local head=me.body[1]
-    local x=delta(head.x-player.body[1].x,g.width)
-    local y=delta(head.y-player.body[1].y,g.height)
-    if player.id~=me.id or g.age>.3 or x*x+y*y>120^2 then
+    local x,y=0,0
+    if player.id~=me.id or g.age>1 then
+        local head=me.body[1]
         player={id=me.id,dx=me.dx,dy=me.dy,body={}}
         local prev=head
         for i,p in ipairs(me.body) do
@@ -18,7 +38,10 @@ local function reconcile(g,me)
             player.body[i]=prev
         end
         g.player,g.accumulator=player,0
-        x,y=0,0
+    else
+        local px,py=estimate(g,me,clock)
+        x=delta(px-player.body[1].x,g.width)
+        y=delta(py-player.body[1].y,g.height)
     end
     player.errorX,player.errorY=x,y
     player.length=#me.body
@@ -29,7 +52,7 @@ local function advance(g,dt)
     local p=g.player
     if g.dead or not p.id then return end
     -- Coast through late packets, but stop predicting during a disconnect.
-    g.accumulator=g.accumulator+math.min(dt,math.max(0,.25-g.age))
+    g.accumulator=g.accumulator+math.min(dt,math.max(0,.4-g.age))
     while g.accumulator>=1/60 do
         g.accumulator=g.accumulator-1/60
         p.target=g.target
@@ -46,7 +69,7 @@ local function advance(g,dt)
     g.camera=p.body[1]
 end
 
-local function apply(g,state)
+local function apply(g,state,clock)
     if state.base and state.base~=g.tick then
         if not g.resync then g.send{resync=g.tick or 0} g.resync=true end
         return
@@ -78,7 +101,7 @@ local function apply(g,state)
     g.dead,g.score,g.best=state.dead,state.score,math.max(g.best,state.score)
     while g.pending[1] and g.pending[1].seq<=state.ack do table.remove(g.pending,1) end
     local me=trails[g.life]
-    if me then reconcile(g,me) end
+    if me then reconcile(g,me,clock) end
     g.age=0
 end
 
@@ -147,7 +170,7 @@ return function(endpoint,codec,ca)
                     g.width,g.height,token,g.room=w.width,w.height,w.resume,w.room
                     dirty=g.target~=nil
                 elseif msg.state then
-                    apply(g,msg.state)
+                    apply(g,msg.state,clock)
                     attempts=0
                 elseif msg.error then
                     if msg.error=="RESUME_EXPIRED" then token=nil g.life=nil
@@ -170,7 +193,7 @@ return function(endpoint,codec,ca)
         if g.state=="run" and dirty and g.target and clock>=nextInput then
             seq=seq+1
             local v={seq=seq,angle=math.floor(g.target*65536/tau+.5)%65536}
-            g.pending[#g.pending+1]=v
+            g.pending[#g.pending+1]={seq=seq,angle=v.angle,sent=clock}
             g.send{input=v}
             dirty,nextInput=false,clock+.05
         end

@@ -16,7 +16,7 @@ local function snapshot(s,tick,id)
         local p=s.body[i]
         points[#points+1]=string.pack(">I2I2",math.floor(p.x*16)%64000,math.floor(p.y*16)%64000)
     end
-    return {state={tick=tick,life=id,score=0,ack=0,snakes={{
+    return {state={tick=tick,life=id,score=0,ack=tick>=12 and 1 or 0,snakes={{
         id=id,fresh=true,points=table.concat(points),angle=math.atan(s.dy,s.dx)*65536/(2*math.pi)
     }}}}
 end
@@ -67,7 +67,7 @@ assert(position()==500 and not g.target)
 g.steer(0,-1)
 g.update(1/60)
 assert(g.player.dy<0)
-for _=1,30 do g.update(1/60) end
+for _=1,70 do g.update(1/60) end
 local stoppedX,stoppedY=position()
 g.update(.1)
 local afterX,afterY=position()
@@ -82,3 +82,20 @@ queue[1]=snapshot(rules.snake(180,200,0,4),114,3)
 g.update(0)
 assert(position()==180 and not g.target and not g.dead)
 print("steering, map seam, prediction timeout and respawn passed")
+
+-- A 600 ms backlog while turning must not snap the camera to the old path.
+local stale=rules.snake(180,200,0,4)
+local prevX,prevY=position()
+for frame=1,36 do
+    g.steer(0,1)
+    if frame%6==0 then
+        stale.body[1].x=180+4*frame
+        queue[1]=snapshot(stale,114+frame,3)
+    end
+    g.update(1/60)
+    local u,v=position()
+    assert((u-prevX)^2+(v-prevY)^2<=25.001)
+    prevX,prevY=u,v
+end
+assert(#g.pending>=8 and prevY>300)
+print("delayed acknowledgements passed")
