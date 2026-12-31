@@ -13,29 +13,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  mac-extension:
-    if: github.ref == 'refs/heads/main' && vars.SNAKE_WS != ''
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: true
-      - run: |
-          source tools/deps.sh
-          TARGET=macos OUT="$RUNNER_TEMP/mac" bash tools/extension.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mac-extension
-          path: ${{ runner.temp }}/mac/snake_net.dylib
   build:
-    needs: mac-extension
-    if: always() && github.ref == 'refs/heads/main' && (needs.mac-extension.result == 'success' || needs.mac-extension.result == 'skipped')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
-          submodules: true
+          submodules: recursive
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
@@ -65,11 +50,6 @@ jobs:
           sed -i 's/org.soluna.demo/cc.hanxi.solunasnake/;s/android:label="Soluna"/android:label="Pebble Snake"/' "$project/AndroidManifest.xml"
       - if: vars.SNAKE_WS != ''
         run: bash .github/android-net.sh
-      - if: vars.SNAKE_WS != ''
-        uses: actions/download-artifact@v8
-        with:
-          name: mac-extension
-          path: ${{ runner.temp }}/mac
       - uses: ./engine/.github/actions/soluna
         id: android
         with:

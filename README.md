@@ -44,7 +44,7 @@ soluna main.game
 
 ## 在线模式
 
-网络与协议依赖采用 Git 子模块 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。本地构建在线版前执行 `git submodule update --init`。
+网络与协议依赖采用 Git 子模块 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。本地构建在线版前执行 `git submodule update --init --recursive`。
 
 配置了游戏服务器的版本可按 O 或点击顶部 ONLINE 快速加入。方向键、WASD 和摇杆控制转向，死亡后按空格或点击重试可在原房间重生。按 O 或点击 EXIT 返回单机。每房最多 16 人，人少时 AI 补位。
 

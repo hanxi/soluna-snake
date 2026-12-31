@@ -13,6 +13,10 @@ if [[ -n "$SNAKE_WS" ]]; then
     sudo apt-get install -y gcc-mingw-w64-x86-64
     TARGET=windows CC=x86_64-w64-mingw32-gcc OUT="$RUNNER_TEMP/native" bash tools/extension.sh
     OUT="$RUNNER_TEMP/native" bash tools/extension.sh
+    python3 -m pip install --target "$RUNNER_TEMP/zig" ziglang==0.14.1
+    printf '%s\n' '#!/bin/sh' 'exec "$RUNNER_TEMP/zig/ziglang/zig" cc -target aarch64-macos -Wno-error=implicit-function-declaration "$@"' > "$RUNNER_TEMP/maccc"
+    chmod +x "$RUNNER_TEMP/maccc"
+    TARGET=macos CC="$RUNNER_TEMP/maccc" OUT="$RUNNER_TEMP/mac" bash tools/extension.sh
 fi
 bash .github/web.sh
 (cd "$RUNNER_TEMP/game" && zip -qr "$out/soluna-snake-web.zip" .)

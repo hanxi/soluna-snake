@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${ENGINE:?Soluna checkout}" "${SKYNET:?Skynet checkout}" "${OUT:?output directory}"
+: "${ENGINE:?Soluna checkout}" "${OUT:?output directory}"
 mkdir -p "$OUT"
 net=3rd/soluna-net/clibs
-proto="$SKYNET/lualib-src/sproto"
+proto="3rd/soluna-sproto/3rd/sproto"
 sources=(client/extension.c "$ENGINE/extlua/extlua.c" "$proto"/{lsproto,sproto}.c)
 flags=(-O2 -fPIC -I"$ENGINE/3rd/lua")
 libs=()

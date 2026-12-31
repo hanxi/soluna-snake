@@ -1,6 +1,6 @@
 # Pebble Snake 在线模式设计 v1
 
-首版已实现，公网路由待配置。协议见 [snake.sproto](../shared/snake.sproto)。首版只开放快速加入。单机可离线运行，在线服不可用时回到单机并显示 OFFLINE。沿用当前静态 Web 托管，游戏服务器单独部署。
+线上地址为 `wss://snake.hanxi.cc/ws/v1`。协议见 [snake.sproto](../shared/snake.sproto)。首版只开放快速加入。单机可离线运行，在线服不可用时回到单机并显示 OFFLINE。沿用当前静态 Web 托管，游戏服务器单独部署。
 
 ## 玩家流程
 
@@ -40,7 +40,7 @@ kind 取 text 或 binary。Lua string 一律按长度传递，允许空包、零
 
 ### sproto 接入判断
 
-上游 [sproto](https://github.com/cloudwu/sproto) 的 sproto.lua 依赖 sproto.core。构建时用 sprotoparser 和 LPeg 将唯一的 schema 编译成二进制，两端加载相同产物并调用 sproto.new。运行时无需 LPeg。服务端复用 Skynet 自带模块，客户端用同版本源码。CI 对比双方测试向量，禁止同一进程重复注册 core。
+上游 [sproto](https://github.com/cloudwu/sproto) 的 sproto.lua 依赖 sproto.core。构建时用 sprotoparser 和 LPeg 将唯一的 schema 编译成二进制，客户端用 sproto.new 加载编译产物，无需 LPeg。客户端的 C 模块、Lua 接口和协议编译器全部来自 soluna-sproto 内的 cloudwu/sproto 子模块。服务端使用 Skynet 内置模块解析同一份 schema。tools/test-online.sh 覆盖两个实现之间的双向通信。
 
 客户端的 client/extension.c 统一注册网络与 sproto.core，tools/extension.sh 构建平台模块。Web 使用 Emscripten 4.0.17 编译 WASM side module，3rd/soluna-sproto/web.c 补齐宿主未导出的字符串比较函数。网络库可脱离 sproto 使用。
 
