@@ -6,26 +6,18 @@
 <title>Pebble · Soluna</title>
 <style>
 body{margin:0;display:grid;place-items:center;height:100dvh;background:#e5eaf2}
-main{position:relative;width:min(100vw,100dvh * 8 / 11);aspect-ratio:8/11;container-type:inline-size}
-/* Cover the wordmark baked into the shared desktop artwork. */
-main::after{
-  content:"";position:absolute;left:11%;top:6%;width:27%;height:5%;
-  background:#edf2fa;pointer-events:none;
-}
+main{position:relative;width:100vw;height:100dvh;overflow:hidden}
 .repo{
-  position:absolute;z-index:1;left:16.5%;top:8.54545%;transform:translate(-50%,-50%);
-  display:grid;place-items:center;width:9.5%;aspect-ratio:1;border-radius:50%;
+  position:absolute;z-index:1;right:16px;bottom:16px;
+  display:grid;place-items:center;width:44px;aspect-ratio:1;border-radius:50%;
   color:#465975;background:#edf2fa;
-  box-shadow:.85cqw .85cqw .95cqw #5f719470,-.85cqw -.85cqw .95cqw #ffffffeb;
+  box-shadow:4px 4px 6px #5f719470,-4px -4px 6px #ffffffeb;
 }
 .repo::before{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:max(100%,44px);aspect-ratio:1}
 .repo svg{width:56%;height:auto;fill:currentColor}
 .repo:hover,.repo:focus-visible{color:#192939}
 .repo:active{box-shadow:inset .5cqw .5cqw 1cqw #5f71946b}
 canvas{display:block;width:100%!important;height:100%!important;touch-action:none;outline:none;
-  --fade:linear-gradient(to bottom,transparent .4%,#000 3%,#000 96%,transparent 99.6%);
-  -webkit-mask-image:var(--fade);
-  mask-image:var(--fade);
 }
 </style>
 <main>

@@ -1,82 +1,142 @@
+math.randomseed(42)
 local g=dofile("game.lua")
-g.turn(-1,0)
-assert(g.state=="ready")
+local dt=1/60
+assert(g.state=="ready" and #g.snakes==9)
+g.steer(3,4)
+g.update(dt)
+local h=g.player.body[1]
+assert(h.x>0 and h.y>0 and h.y<1)
+assert(math.abs(h.x^2+h.y^2-16)<1e-6)
+for i=1,6 do g.update(dt) end
+assert(math.abs(g.player.dx-.6)<1e-6 and math.abs(g.player.dy-.8)<1e-6)
+h=g.player.body[1]
 g.toggle()
-local function step()
-    for i=1,10 do
-        local head=g.body[1]
-        g.update(.05)
-        if head~=g.body[1] or g.state~="run" then return end
+g.update(1)
+assert(g.player.body[1]==h)
+g.toggle()
+
+-- Isolate the player for reversal, long travel and growth.
+g.reset()
+g.snakes={g.player}
+g.steer(-1,0)
+for i=1,600 do
+    local dx,dy=g.player.dx,g.player.dy
+    g.update(dt)
+    assert(dx*g.player.dx+dy*g.player.dy>=math.cos(.151))
+end
+assert(g.state=="run" and g.player.body[1].x< -2300)
+-- A tight loop crosses the existing trail without a self collision.
+for i=1,50 do
+    g.steer(-g.player.dy,g.player.dx)
+    g.update(dt)
+end
+assert(g.state=="run")
+g.reset()
+g.snakes={g.player}
+g.food={{x=34,y=0}}
+g.time=1
+g.toggle()
+assert(g.update(dt)=="bite" and g.score==10)
+g.food={}
+for i=1,5 do g.update(dt) end
+assert(#g.player.body==39)
+local best=g.best
+g.reset()
+assert(g.best==best)
+
+local function collision()
+    g.reset()
+    g.time=1
+    g.food={}
+    g.toggle()
+    local bot=g.snakes[2]
+    g.snakes={g.player,bot}
+    bot.dx,bot.dy=1,0
+    for i,p in ipairs(bot.body) do p.x,p.y=80-4*(i-1),0 end
+    return bot
+end
+collision()
+assert(g.update(dt)=="burst" and g.state=="over")
+assert(#g.food==4 and g.food[1].expires)
+g.update(1.2)
+assert(g.state=="ready" and #g.snakes==9)
+local bot=collision()
+for i,p in ipairs(bot.body) do p.x,p.y=-60,4*(i-1) end
+local drops=math.ceil(#bot.body/11)
+g.update(dt)
+assert(g.state=="run" and g.snakes[2]~=bot and #g.food==drops)
+bot=collision()
+bot.body[1].x=0
+g.update(dt)
+assert(g.death and #g.food==4+math.ceil(#bot.body/11))
+
+local counts={0,0,0,0}
+local function checkSpawn(s)
+    local segments=1+(#s.body-1)/11
+    assert(segments%1==0 and segments>=4 and segments<=60)
+    local group=segments<=8 and 1 or segments<=18 and 2 or segments<=35 and 3 or 4
+
+    local h=g.player.body[1]
+    for _,p in ipairs(s.body) do
+        assert(math.abs(p.x-h.x)>g.halfWidth+60 or math.abs(p.y-h.y)>g.halfHeight+60)
     end
-    error("no movement")
+    return group
 end
-for i=1,4 do step() end
-assert(g.score==10 and #g.body==5)
-g.toggle()
-step()
-assert(g.state=="paused" and g.body[1][1]==11)
-g.toggle()
-for i=1,4 do step() end
-assert(g.state=="over")
-g.toggle()
-assert(g.score==0 and g.best>=10 and g.state=="run")
-g.body={{2,2},{2,3},{1,3},{1,2},{0,2}}
-g.dx,g.dy=0,-1
-g.turn(-1,0)
-step()
-assert(g.state=="over")
-print("OK")
-
 g.reset()
-g.toggle()
-for i=1,4 do step() end
-assert(#g.meals==1 and g.meals[1].x==11)
-g.toggle()
-g.update(.1)
-assert(g.meals[1].age==0)
-g.toggle()
-g.food={0,0}
-g.turn(0,-1)
-for i=1,4 do step() end
-assert(g.meals[1].age==4)
-g.reset()
-assert(#g.meals==0)
-print("Swallow OK")
-
-assert(g.axis(7,6)==nil)
-assert(g.axis(40,41,"x")=="x")
-assert(g.axis(40,56,"x")=="y")
-assert(g.axis(41,40,"y")=="y")
-g.steer(0,-1)
-g.steer(0,1)
-g.update(.01)
-assert(g.body[1][2]==7 and #g.turns==0)
-g.turn(-1,0)
-g.turn(0,-1)
-step()
-assert(g.dx==-1)
-step()
-assert(g.dy==-1)
-g.turn(-1,0)
-g.toggle()
-assert(#g.turns==0)
-print("Controls OK")
-
-g.reset()
-g.toggle()
-g.food={8,6}
-assert(g.update(.01)=="bite")
-g.food={0,0}
-for i=1,6 do step() end
-assert(g.body[1][1]==14 and g.score==10)
-local cue
-for i=1,10 do
-    cue=g.update(.05)
-    if cue then break end
+for i=1,500 do
+    if i%2==0 then g.viewport(400,850) else g.viewport(850,400) end
+    assert(#g.snakes==9)
+    for j=2,9 do
+        local group=checkSpawn(g.snakes[j])
+        counts[group]=counts[group]+1
+    end
 end
-assert(cue=="burst" and g.death==0)
-for i=1,12 do assert(g.update(.1)==nil) end
-assert(g.state=="ready" and g.score==0 and g.best>=10 and not g.death)
-g.turn(0,-1)
-assert(g.update(.01)=="tap" and not g.arrival)
-print("Effects OK")
+for i,p in ipairs({.35,.40,.20,.05}) do
+    assert(math.abs(counts[i]/4000-p)<.04)
+end
+
+-- Replace a distant snake without rerolling the others.
+local keep=g.snakes[3]
+local old=g.snakes[2]
+for _,p in ipairs(old.body) do p.x=p.x+10000 end
+g.toggle()
+g.update(dt)
+assert(#g.snakes==9 and g.snakes[2]~=old and g.snakes[3]==keep)
+checkSpawn(g.snakes[2])
+g.viewport(400,850)
+assert(g.snakes[3]==keep)
+print("Spawn counts",table.unpack(counts,1,4))
+-- A larger AI turns more slowly, grows on food and drops its full trail.
+g.reset()
+g.time=1
+g.toggle()
+local small,large=g.snakes[2],g.snakes[2]
+for i=3,9 do
+    local s=g.snakes[i]
+    if #s.body<#small.body then small=s end
+    if #s.body>#large.body then large=s end
+end
+local function aim(s)
+    local a=math.atan(s.dy,s.dx)
+    s.target=a+1
+    return a
+end
+local function change(s,a)
+    return (math.atan(s.dy,s.dx)-a)%(2*math.pi)
+end
+local a,b=aim(small),aim(large)
+local length=large.length
+g.food={{x=large.body[1].x,y=large.body[1].y}}
+g.update(dt)
+assert(change(small,a)>change(large,b))
+assert(large.length==length+11)
+g.update(dt)
+assert(#large.body==length+1)
+local slot
+for i,s in ipairs(g.snakes) do if s==large then slot=i end end
+for i,p in ipairs(large.body) do p.x,p.y=-60,4*(i-1) end
+g.update(dt)
+assert(g.state=="run" and #g.snakes==9 and g.snakes[slot]~=large)
+assert(#g.food==math.ceil(#large.body/11))
+checkSpawn(g.snakes[slot])
+print("game tests passed")
