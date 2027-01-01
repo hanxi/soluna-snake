@@ -4,7 +4,7 @@ return function(world,clients)
     for id,c in pairs(clients) do
         local p=world.players[id]
         players[#players+1]={id=id,name=c.name,life=p.life,online=c.online,
-            final=not p.snake and p.score or nil}
+            score=p.snake and p.snake.score or p.score,final=not p.snake and p.score or nil}
         order[#order+1]=id
     end
     table.sort(order,function(a,b)

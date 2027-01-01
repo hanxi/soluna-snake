@@ -9,16 +9,20 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     wasmBinary,
     print(line) {
       if (pacing.activity(line)) return
-      if (line !== "[Pebble] nickname saved") return console.log(line)
+      if (line !== "[Pebble] guest saved") return console.log(line)
       try {
-        localStorage.setItem("pebble.nickname",module.FS.readFile("/nickname",{encoding:"utf8"}))
-      } catch {}
+        localStorage.setItem("pebble.guest",module.FS.readFile("/guest",{encoding:"utf8"}))
+      } catch {
+        const warning=document.getElementById("storage-warning")
+        warning.hidden=false
+        setTimeout(()=>{warning.hidden=true},8000)
+      }
     }
   })
   const fs = module.FS
   try {
-    const saved = localStorage.getItem("pebble.nickname")
-    if (saved) fs.writeFile("/nickname",saved)
+    const saved = localStorage.getItem("pebble.guest")
+    if (saved) fs.writeFile("/guest",saved)
   } catch {}
   function surface(key,w,h) {
     const item = document.createElement("canvas")
@@ -179,7 +183,13 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     label(text,x,y,w,h,size,color,align) {
       const ctx=pen
       ctx.fillStyle="#"+((color<<8|color>>>24)>>>0).toString(16).padStart(8,"0")
-      if (!size) return ctx.fillRect(x,y,w,h)
+      if (size<0 && ctx.roundRect) {
+        ctx.beginPath()
+        ctx.roundRect(x,y,w,h,-size)
+        ctx.fill()
+        return
+      }
+      if (size<=0) return ctx.fillRect(x,y,w,h)
       ctx.textBaseline="middle"
       ctx.font=size+"px system-ui,sans-serif"
       ctx.textAlign=align==="C"?"center":align==="R"?"right":"left"
@@ -261,7 +271,11 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     dispatch(type,(e.clientX-r.left)*width/r.width,(e.clientY-r.top)*height/r.height)
   }
   canvas.onpointerdown=e=>{
-    if (pointer!==null || e.button!==0) return
+    if (e.button!==0) return
+    if (pointer!==null) {
+      if(e.pointerType==="touch" && pointer!==e.pointerId) point("secondary",e)
+      return
+    }
     if (!input.hidden) input.blur()
     unlock()
     pointer=e.pointerId
@@ -280,7 +294,7 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     dispatch("touch_cancelled")
   }
   const keys={ArrowRight:262,ArrowLeft:263,ArrowDown:264,ArrowUp:265,
-    KeyW:87,KeyA:65,KeyS:83,KeyD:68,KeyO:79,KeyR:82,Enter:257,Space:32,Escape:256}
+    KeyW:87,KeyA:65,KeyS:83,KeyD:68,KeyO:79,KeyR:82,ShiftLeft:340,ShiftRight:344,Enter:257,Space:32,Escape:256}
   function key(e) {
     const code=keys[e.code]
     if (!code || e.repeat || e.target===input || e.ctrlKey || e.metaKey) return

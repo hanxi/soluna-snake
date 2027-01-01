@@ -1,85 +1,115 @@
 # Pebble Snake 联机指南
 
-[网页版](https://hanxi.cc/soluna-snake/) 由 GitHub Pages 托管。游戏通过 `wss://snake.hanxi.cc/ws/v2` 连接 Skynet。首页和单机模式不会建立游戏连接。未打包服务器地址时仅显示单机入口。
+[SkyExt](https://github.com/hanxi/skyext/commit/33f204d88129e955e2e5102b8bed5a56856ae2e4) 以 `single_node = true` 启动。一个 Skynet 进程负责游客、资产、网关和房间，MongoDB 保存长期数据。这个配置只运行一个游戏实例，不需要 etcd 和 Redis。房间和恢复令牌只在进程内存在。
 
-## 加入与退出
+## 本地启动
 
-点击「在线游戏」或按 O 快速加入。没有房间列表、好友码或账号。[网关](../server/gateway.lua) 优先选择人数最多且有空位的房间，同人数随机，全部满员时尝试新建。默认最多 8 个房间，每房 16 个真人席位，AI 会尝试将场上蛇数补到 9 条。对应的 [Compose 配置](../compose.yaml) 为 `MAX_ROOMS`、`MAX_PLAYERS`、`MIN_SNAKES`。
+从仓库根目录初始化依赖。服务端只需要 SkyExt、Skynet 及其库，构建客户端和运行完整测试还需要两个 Soluna 扩展。
 
-[房间](../server/room.lua) 独立模拟一个 [4000 × 4000 的环绕世界](../shared/world.lua)。服务器判定进食、得分和死亡。死亡后点击重试按钮在原房间重生。点击小房子或按 Esc 主动离开，释放席位。空房约 30 秒后销毁，服务重启时房间和分数都会丢失。
+```sh
+git submodule update --init 3rd/skyext
+git -C 3rd/skyext submodule update --init --recursive skynet 3rd
+git submodule update --init --recursive 3rd/soluna-net 3rd/soluna-sproto
+docker compose -f compose.yaml -f compose.local.yaml up -d --build
+```
 
-[客户端](../client/online.lua) 连接后超过 5 秒没有收到有效世界状态会尝试重连。首次重试等待 250 ms，之后逐次翻倍，最长 2 秒。网关发现意外断开后保留席位 10 秒，蛇继续移动。恢复成功后换发令牌并发送全量状态。收到 `RESUME_EXPIRED` 时清空旧令牌重新匹配。连续连接失败会返回首页。恢复令牌仅存内存，不能放进 URL 或日志。
+[本地配置](../compose.local.yaml) 在 `127.0.0.1:8080` 提供网关，默认浏览器来源为 `http://127.0.0.1:8000`。可用 `PORT` 及 `WEB_ORIGIN` 改端口和来源。浏览器的协议、域名和端口需与来源一致。仅在容器私有网络内连接 MongoDB。停服后保留命名卷 `mongo-data`。
 
-## 昵称与排行榜
+```sh
+docker compose -f compose.yaml -f compose.local.yaml down
+```
 
-首页昵称默认随机生成。点击昵称后直接输入即可替换，退格键删除，Enter 或点击别处保存，Esc 取消。清空后确认会沿用原名。客户端和网关共享[昵称校验](../shared/nickname.lua)，接受 1～12 个基本汉字、ASCII 字母或数字。允许重名，玩家身份按服务器分配的 id 区分。恢复席位时使用原昵称。
+使用已启用 Emscripten 4.0.17 的 Bash 环境构建网页，需要 Git、Python 3、Lua 5.4、LPeg、Ninja 和 zip。构建使用 [tools/deps.sh](../tools/deps.sh) 固定的 Soluna 版本。可通过 `LUAMAKE` 指向本机的 luamake 1.11。
 
-[Soluna 输入与绘制](../client/social.lua) 使用 char、key 和 IME 定位接口，Android 暂用引擎现有基础输入。联机包内附 Noto Sans SC。原生端写入 `soluna.gamedir("PebbleSnake")` 下的 nickname 文件，Web 端保存到当前站点 localStorage。存储不可用时仅本次运行有效。昵称会显示给同房玩家。
+```sh
+mkdir -p tmp
+export RUNNER_TEMP=$(mktemp -d "$PWD/tmp/build-XXXXXX")
+export GITHUB_SHA=$(git rev-parse HEAD)
+export SNAKE_WS=ws://127.0.0.1:8080/ws/v2
+bash .github/web.sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/game"
+```
 
-[房间排名](../server/ranking.lua) 只统计真人，按本次生命得分降序，平分时先达到该分数者优先，同一步再按玩家 id 排序。阵亡者保留得分直到重生，断线保留期内标记离线且不计入在线人数。主动退出或席位过期时移除。窄屏默认显示前三，宽屏前五，自己未上榜时追加个人名次。点击榜单展开或收起。地图上只标注其他真人蛇。
+用浏览器打开 [本地游戏](http://127.0.0.1:8000/)。需要直接检查 Canvas 时可加 `?lite=1`。每次切换联机与单机配置应使用新的构建目录。
 
-## 网络与协议
+## 复用现有 Cloudflare Tunnel
 
-- [soluna-net](https://github.com/hanxi/soluna-net) 的 Lua 入口为 `require "net"`。调用 `net.websocket(opts)` 后逐帧调用 `ws:update(dt)`，在 `on_open` 中发送二进制 Join。客户端通过 `on_message(c, bytes, kind)` 接收消息，退出时调用 `ws:close()`。
-- [soluna-sproto](https://github.com/hanxi/soluna-sproto) 引用 [cloudwu/sproto](https://github.com/cloudwu/sproto)。[构建脚本](../tools/schema.lua) 使用 LPeg 编译 [snake.sproto](../shared/snake.sproto)，[客户端](../client/start.lua) 用 `sproto.new` 加载 `snake.spb`。服务端用 [Skynet 内置模块](../server/codec.lua) 读取同一份协议。
-- [游戏扩展](../client/extension.c) 注册网络模块与 `sproto.core`。浏览器使用 WebSocket 和 WASM，原生平台使用 lsocket 和 Mbed TLS。
+1. 保留原有 cloudflared 容器及其凭据。默认网络为 `cloudflared_default`，可通过 `TUNNEL_NETWORK` 覆盖。
+2. 运行 `docker compose up -d --build --wait`。[默认配置](../compose.yaml) 将 game 接入隧道网络，别名为 `pebble-snake`，不发布宿主机端口。MongoDB 只加入内部网络。启动时分别检查 MongoDB 的 ping 和游戏网关的 HTTP 响应。普通 GET 请求访问 `/ws/v2` 时应收到 426，带 WebSocket 升级头的合法连接会收到 101。
+3. 在已有 Tunnel 配置公开路由，目标为 `http://pebble-snake:8080`，保留请求路径。公网使用 HTTPS 和 WSS。用 `WEB_ORIGIN` 指定网页来源，默认 `https://hanxi.cc`。
+4. 在仓库变量 `SNAKE_WS` 中设置实际端点，例如 `wss://snake.hanxi.cc/ws/v2`，重新构建 Pages 或 Nightly。先发布支持新协议的网关，再发布新客户端。留空只构建单机。
+5. `docker compose logs game` 查看运行情况。`docker compose down` 停止游戏服务和 MongoDB。迁移或升级前应备份数据卷，日常停服不加 `--volumes`。
+
+## 游客与资产
+
+[大厅](../client/account.lua) 第一次连接时自动注册，服务器生成角色 ID 和随机 32 字节的登录凭据。后续登录、匹配都需携带凭据。MongoDB 只保存凭据摘要与角色 ID 的映射。原生客户端在 `soluna.gamedir("PebbleSnake")` 下保存 `guest`，网页使用当前站点 localStorage 的 `pebble.guest`。游戏不在本机存档昵称、余额、皮肤和战绩。不要把登录凭据放在 URL、日志或截图里。
+
+游客没有密码找回功能。同一浏览器、同一来源可自动登录。换浏览器、切换来源、清除本机数据可能产生新账号。凭据失效时需要明确确认才能覆盖原凭据。点击资料卡修改昵称，允许重名，支持 1～12 个汉字、ASCII 字母或数字。
+
+[服务端账号](../server/accounts.lua) 通过 SkyExt 的 player 实体处理交易。[角色配置](../shared/catalog.lua) 决定价格和技能，[玩家处理器](../server/player.lua) 决定是否扣费、发货或奖励。首登送 100 蛇币，之后每天首次登录送 30 蛇币，按 UTC+8 零点换日。模拟购买默认开启，1 元兑换 100 蛇币，不与支付渠道交互。设置 `MOCK_RECHARGE=0` 后重建容器即可关闭，服务器同时拒绝购买请求。
+
+- `pebble.player` 保存角色、资产、装备、战绩、操作回执和待写流水。`pebble.guests` 保存游客映射，`pebble.counters` 分配 ID。SkyExt 使用 `entity` 数据库管理操作日志。
+- 余额和操作回执在同一个玩家文档中保存。模拟购买按请求 ID、解锁按角色、复活按对局和生命、结算按对局去重。大厅断线时对未确认订单沿用原请求 ID。用相同 ID 提交不同商品会被拒绝。
+- `coin_transactions`、`recharge_orders` 和 `match_records` 使用唯一操作键补写。写入中断时，下次加载玩家或执行交易会重试待写记录。
+- [player.sproto](../server/schema/player.sproto) 与 [schema.lock.lua](../server/schema/schema.lock.lua) 定义持久化结构。修改结构后先检查兼容性，确认变更再更新基线。构建时 [schema.sh](../server/schema.sh) 将 ORM 生成到 `server/build/lualib`。
+
+## 房间与结算
+
+[网关](../server/gateway.lua) 为经典、技能乱斗分别匹配人数最多且有空位的房间。图鉴试用开独立房间，可用未拥有角色，不消耗蛇币，不记战绩或奖励。其他模式只接受服务器上的装备。默认同时保留 8 个房间，每房最多 16 位真人，AI 补足 9 条蛇，对应 `MAX_ROOMS`、`MAX_PLAYERS` 和 `MIN_SNAKES`。空房间约 30 秒销毁，达到房间上限时可提前回收。
+
+食物分值为 5、10、20、40。每 10 分增长一节，增长需要沿路线逐步展开。实时榜只统计真人，按当前分数降序，平分优先先达成者，再按 ID 排序。可点击展开全榜。大厅的最高长度榜按模式分别保存已结算的个人纪录。
+
+- 乱斗死亡后可花 10 蛇币复活，每局最多 3 次。复活时保留约一半长度和分数，至少 4 节，获得 3 秒保护。保护期间不能施放技能。技能剩余次数和开局倒计时沿用本局进度。
+- 经典场不使用技能，也不能复活。两种正式模式阵亡后都可结束结算。完赛奖励 5 蛇币，每次击杀另加 2，前三名分别加 30、20、10。名次在本次死亡时确定。主动退出仍存活的蛇不结算。
+- 黑洞瞬移会校验目标是否在视野内，以及整条蛇平移后是否会重叠其他实体蛇。火球、炸弹、雪球沿前进方向发出。冻结持续 10 秒，解冻后免疫雪球 3 秒。隐身时服务器不向其他玩家同步蛇身，玩家仍需自己避开其他蛇。
+
+## 环绕地图与 AOI
+
+[房间](../server/room.lua) 以 60 Hz 模拟 [8000 × 8000 世界](../shared/world.lua)，每 6 步发一次快照。默认每步前进 4 像素，人类玩家每步最大转角为 0.15 弧度。加速时每步沿同一方向记录两个采样点。移动、觅食、碰撞、瞬移及投射物统一按环绕坐标计算。
+
+[兴趣区域](../shared/interest.lua) 使用 200 像素的环绕网格，每次广播建一次索引。每位玩家只接收其视口、外侧 240 像素缓冲及覆盖网格内的对象。视口短边固定 800，长边最多按 3200 计算。蛇身每 8 个轨迹点入格，蛇头在远处的长蛇依然可见。活跃的蛇、食物、投射物和爆炸动画按视野同步，排行榜单独传分数。离开视野会从本机缓存移除，再次进入时收到完整轨迹。
+
+[球形小地图](../client/globe.lua) 以玩家为中心，先取最短环绕位移，再把半径 640 像素内的目标投影到半球。目标越近，方向与距离越容易分辨。红色标记表示其他蛇，金色标记表示 20 分和 40 分果实。放大后可查看自己的联机坐标。主画面保持平面，摇杆方向不会随小地图旋转。
 
 ## 传输和状态恢复
 
-本地直接运行网关时可用 `ws://localhost:8080/ws/v2`，默认 Compose 配置不映射宿主机端口。一次完整 WS 二进制消息承载一次 sp:pencode("Client", t) 或 sp:pencode("Server", t)，接收侧用对应 pdecode。无需额外长度头。每个信封恰有一个有效字段，按连接阶段校验。协议主版本由路径和 Join.version 双重确认。新增可选字段使用新 tag，永不复用旧 tag。
+[soluna-net](https://github.com/hanxi/soluna-net) 负责 WebSocket，[soluna-sproto](https://github.com/hanxi/soluna-sproto) 编解码 [snake.sproto](../shared/snake.sproto)。每条二进制消息只带一个顶层字段。客户端使用 [预编译协议](../tools/schema.lua)，服务器用 [Skynet 内置模块](../server/codec.lua) 读取相同定义。入口为 `/ws/v2`。[prepare.sh](../server/prepare.sh) 生成带路径、来源、帧大小及分片数量检查的 WebSocket 模块，原始子模块保持不变。
 
-| 方向 | 字段 | 语义 |
-| --- | --- | --- |
-| 上行 | join | 首包，version 为 2，必填 name，可带 resume |
-| 上行 | input | seq 从 1 递增，angle 为弧度转一圈 65536 单位的无符号整数，0 朝右，正向沿屏幕顺时针 |
-| 上行 | respawn | 携带死亡时的 life，重复请求忽略 |
-| 上行 | leave | true 表示主动退出，立即释放席位 |
-| 上行 | resync | 携带最后成功应用的 tick，要求全量 |
-| 双向 | ping / pong | 客户端每 15 秒发送时间戳，网关原值返回。网关超过 45 秒未收到客户端消息会断开 |
-| 下行 | welcome | 玩家 id、房间 id、新令牌、地图尺寸、房间容量 capacity。每次连接清空预测队列并重置 seq |
-| 下行 | state | tick、当前连接最后已应用输入 ack、本人 life/dead/score 和世界变化 |
-| 下行 | error | 稳定错误码，例如 BAD_NAME、BAD_PACKET、VERSION、BUSY、RESUME_EXPIRED |
+| 消息 | 用途 |
+| --- | --- |
+| account | 独立大厅连接，处理 login、profile、rename、buy、equip、recharge、leaders |
+| join / welcome | 对局连接使用版本 2、凭据、模式、视口和可选恢复令牌。服务器返回玩家 ID、房间、实际角色、地图尺寸、坐标精度和新令牌 |
+| input / viewport | 递增序号、方向角和加速状态。角度一圈分为 65536 单位，从右方顺时针计算。窗口变化时合并上报视口 |
+| cast / respawn / finish | 带当前生命 ID，分别请求技能、复活和结算。服务器决定命中、消耗、战绩和奖励 |
+| state | 世界 tick、增量基线 base、输入确认 ack、周边对象、实时榜、技能与死亡状态 |
+| result / profile / notice | 结算、资产刷新和可恢复提示 |
+| ping / pong / leave | 心跳和主动退出。断线的生命继续模拟，保留席位 10 秒，超时后结算已死亡玩家并释放席位 |
+| resync / error | 请求重新同步和终止连接的错误 |
 
-服务端以 60 Hz 固定步长模拟，使用单调时间累积推进。每次最多追赶 4 步，超出部分丢弃。每 6 步发送一次 State。进食判定按网格筛选附近蛇头，仍按环绕距离决定归属，等距时保留原有顺序。
+网关限制入站消息为 1 KiB，每连接每秒 32 条应用消息，重新同步每秒至多一次。完整状态不带 base。增量的 base 必须等于上次应用的 tick，否则停止应用增量并请求全量。每个观察者独立保存基线。points 从旧到新排列，每个点为两个大端 uint16，坐标除以 welcome.units 得到像素。新地图精度为 1/8 像素。新生命、进入视野和瞬移带 fresh，直接替换整条蛇。增量使用真实移动的采样点数量，冻结时为零。每条蛇最多 4096 个轨迹点。
 
-客户端方向变化时最多以 20 Hz 上报，跳过相同方向。未确认输入达到 10 条后只保留最新待发方向，收到确认后再发。服务端每步使用最新有效方向。本地蛇以 60 Hz 持续响应转向，蛇身和镜头按同一进度插值。一帧内收到多个快照时，按顺序应用全部增量，只对最新位置做一次校正。客户端按发送时间重放未确认的方向（最多 36 步），按地图最短距离计算位置偏差，每步最多修正 1 像素。
+[客户端](../client/online.lua) 合并输入，最高 20 Hz 上报，未确认队列上限 10 条。方向预测最多 600 毫秒，校正沿最短环绕位移进行。[场景](../client/scene.lua) 保留少量历史轨迹平滑其他蛇的移动。超过 5 秒未收到有效快照时尝试重连，恢复令牌只保存在内存。重连后重置输入序号，重新同步视口和余额。若结算回包丢失，席位有效期内会重发结算结果。席位过期后，已知阵亡的游客返回大厅刷新资料，仍在游玩的客户端重新匹配。服务器重启会清空进行中的对局。
 
-[场景绘制](../client/scene.lua) 沿其他蛇的实际轨迹插值，最多额外保留 36 个历史点。连续收到多包时逐渐追赶，迟包时沿原方向最多延伸 50 ms（约 12 像素）。本地预测最多持续 600 ms，之后显示「等待同步」。重生或中断超过 1 秒后，收到有效状态时重新对齐服务器轨迹。
+为兼容旧客户端，未带模式和凭据的旧版 Join 仍可用昵称进入独立的 4000 × 4000 匿名房间，精度为 1/16 像素，不参与角色或蛇币系统。
 
-### 全量与增量
+## 本地验证
 
-- v2 仅接受 `/ws/v2`。全量 State 带 players 和 ranks。成员、连接或生命状态变化时同步玩家列表，顺序或名单变化时同步排名。未发送相应字段的增量沿用缓存。
-- Player.life 对应 Snake.id，存活玩家复用 Snake.score，死亡后使用 Player.final。ranks 按名次列出玩家 id。榜单与分数使用同一份快照。
+Linux 需安装 Git、C 编译器、make、autoconf、libtool、OpenSSL 开发包、curl 和 Docker。准备好上面的子模块后，在仓库根目录运行以下命令。
 
-- base 缺省表示全量，清空蛇和食物缓存再应用。增量 base 必须等于上次应用的 tick，否则停用增量并只发一次 resync，直到全量到达。Join、重连和重同步都走同一全量路径。
-- Snake.id 在一条生命内固定，新生命分配新蛇 id。真人以 Welcome.player 为稳定玩家 id，State.life 为本人当前或刚死亡的蛇 id。死亡后 removed 移除旧蛇，重生由 fresh 创建新蛇。
-- points 按时间从旧到新排列，每点为两个大端 uint16，单位 1/16 像素，坐标先量化再模地图尺寸。每轴最大地图尺寸 4096 像素。fresh 为真时替换整条轨迹，否则追加新增点。length2 是现有 s.length 的两倍，保留半采样增长。按 floor(length2 / 2) 保留最新点，渲染适配层转换成蛇头在前的顺序。
-- food 仅发送新增食物，坐标单位同 points。eaten 包含吃掉和过期的 id。全量包含所有食物。按两次广播的世界差异生成，期间出生又消失的对象无需发送。
-- 房间向所有在线玩家广播。上限为每蛇 4096 点、全房 2048 颗食物，超长后仅加分，食物满时停止新增。原生客户端将接收上限设为 1 MiB。写队列告警达到 1 MiB 时断开慢连接。
+```sh
+mkdir -p tmp
+RUNNER_TEMP=$(mktemp -d "$PWD/tmp/test-XXXXXX") bash tools/test-online.sh
+node tests/frames.mjs
+node tests/browser.mjs
+```
 
-## Skynet、Docker Compose 与 Cloudflare Tunnel
+[测试脚本](../tools/test-online.sh) 在构建目录编译 SkyExt 和网络模块，检查 ORM 基线，默认在回环地址用一次性 MongoDB 运行测试。设置 `MONGO_HOST` 和 `MONGO_PORT` 可以指定独立测试库，脚本会写入模拟账号与订单，请勿指向正式库。网关测试端口默认 18286，可用 `PORT` 覆盖。
 
-单节点运行 gateway 和每房一份 room，匹配器在 gateway 内串行处理入房。gateway 用 [Skynet websocket](https://github.com/cloudwu/skynet/blob/2d1f991a27bfc5f686cb5f589b05322500c5279e/lualib/http/websocket.lua) 接收 message(id, data, op)，仅接受 binary，发送调用 websocket.write(id, bytes, "binary")。连接与玩家绑定由服务端维护。限制握手时长、入站完整消息 1 KiB、每连接每秒 32 条应用消息和全量请求每秒一次。[启动前的适配脚本](../server/prepare.sh) 限制单帧大小和分片数量。解码失败关闭该连接。gateway 管理席位和恢复令牌。room 独占世界，模拟过程中不等待网络 I/O。
-
-### 复用现有 Cloudflare Tunnel
-
-1. 确认现有 cloudflared 容器的网络。默认使用 cloudflared_default，可用 TUNNEL_NETWORK 覆盖。在仓库根执行 `docker compose up -d --build`。Compose 仅启动 game 服务，使用网络别名 pebble-snake，不发布宿主机端口。隧道凭据继续由原连接器管理。
-2. 在现有 Tunnel 的公开应用路由中新增游戏子域名，例如 snake.hanxi.cc。服务类型选择 HTTP，目标为 `http://pebble-snake:8080`。保留请求路径。公网 TLS 在 Cloudflare 边缘终止，最后一段走同机 Docker 网络。网关仅接受 /ws/v2，浏览器来源默认 https://hanxi.cc，可用 WEB_ORIGIN 覆盖。
-3. 在 GitHub Actions 仓库变量 SNAKE_WS 填写实际地址，例如 `wss://snake.hanxi.cc/ws/v2`，重新运行 Publish game 和 Nightly。未配置时只打包单机，现有静态托管地址不变。勿在客户端设置 Tunnel Token。
-4. 验证公网返回 101 且收到 Welcome 和 State。用 `docker compose logs game` 查看房间进程。服务重启会失去所有房间。停服使用 `docker compose down`，外部网络和已有连接器独立保留。
-
-### 本地验证
-
-Linux 需要 git、C 编译器、make、autoconf、curl。指定一个全新的临时构建目录，在根目录运行 `RUNNER_TEMP="$BUILD_DIR" bash tools/test-online.sh`。脚本下载固定版本依赖并在回环地址启动测试服，退出时停止进程。PORT 默认 18286。
-
-AI 转弯半径和跨边界寻食可用 `lua tests/foraging.lua` 验证。单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。不同刷新率下的网络抖动、视口裁剪、积压与重连用 `lua tests/network.lua` 验证。用 Node.js 22.17 或更新版本执行 `node tests/frames.mjs`，检查帧率调度、暂停、后台恢复和蛇身轮廓。昵称和排序测试用 `lua tests/ranking.lua`，菜单测试用 `lua tests/menu.lua`，花纹位置和蛇头朝向用 `lua tests/appearance.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
-
-构建 Web 另需 Emscripten 4.0.17、Lua 5.4、LPeg 和 zip。设置 RUNNER_TEMP、GITHUB_SHA、SNAKE_WS 后执行 `bash .github/web.sh`，产物位于 RUNNER_TEMP/game。本地 HTTP 页面可连接 ws://127.0.0.1:8080/ws/v2，需将服务端 WEB_ORIGIN 设为页面的完整来源。HTTPS 页面使用 WSS。
-
+[技能测试](../tests/combat.lua) 检查角色、冷却、穿边、复活和状态时长。[视野测试](../tests/interest.lua) 检查地图四角、长蛇、重新进入视野和小地图投影。[账号测试](../tests/accounts.lua) 覆盖登录、改名、购买、重复请求和试用隔离。[双人测试](../tests/match.lua) 驱动两条蛇实际对撞，重复发送复活与结算请求，再核对余额和最高长度榜。原来的单机、转向、快照、抖动、排名与满房测试一并运行。
 
 ## 浏览器兼容模式
 
-点击首页左上角的「画质」可查看当前渲染方式和画布像素尺寸。若显示 Canvas 兼容版，下方会列出本次选择原因。Chrome 和微信都按[实际能力](../web/display.js)判断。Soluna 多线程版需要安全上下文、可用的硬件 WebGPU 适配器、跨源隔离和共享内存（`SharedArrayBuffer`）。微信内页面未隔离时直接进入兼容版。其他浏览器会尝试通过 Service Worker 建立隔离，最多重载一次。
+点击首页左下角的「画质」可查看当前渲染方式和画布像素尺寸。若显示 Canvas 兼容版，下方会列出本次选择原因。Chrome 和微信都按[实际能力](../web/display.js)判断。Soluna 多线程版需要安全上下文、可用的硬件 WebGPU 适配器、跨源隔离和共享内存（`SharedArrayBuffer`）。微信内页面未隔离时直接进入兼容版。其他浏览器会尝试通过 Service Worker 建立隔离，最多重载一次。
 
 浏览器估算的 2G、3G 网速不会触发切换。多线程版加载超过 2.5 秒时，可以手动选择更小的安装包。浏览器开启节省流量或链接指定 [`?lite=1`](https://hanxi.cc/soluna-snake/?lite=1) 时直接下载兼容版。点击「尝试 WebGPU」或打开 [`?lite=0`](https://hanxi.cc/soluna-snake/?lite=0) 可以跳过这两项偏好，重新检测图形能力。兼容版需要 WebAssembly 和 Canvas 2D，联机还需要 WebSocket。
 
@@ -99,7 +129,7 @@ AI 转弯半径和跨边界寻食可用 `lua tests/foraging.lua` 验证。单机
 
 ## 客户端构建
 
-使用 `git clone --recursive https://github.com/hanxi/soluna-snake.git`。已有工作区执行 `git submodule update --init --recursive`，包括网络库下的 lsocket、mbedTLS 和协议库下的 cloudwu/sproto。
+仅构建客户端时执行 `git submodule update --init --recursive 3rd/soluna-net 3rd/soluna-sproto`，包括网络库下的 lsocket、mbedTLS 和协议库下的 cloudwu/sproto。
 
 根目录 [make.lua](../make.lua) 设置 lm.soluna_root 后导入两个库。soluna_net_src 负责网络传输及平台链接选项，soluna_sproto_src 负责协议 C 模块。游戏的 client/extension.c 使用两个 register.h 注册模块，共享唯一的 extlua_init。单库独立构建见 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。
 

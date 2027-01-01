@@ -13,14 +13,15 @@ main{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden}
 #reason a{white-space:nowrap}
 #smaller{display:block;width:fit-content;margin:12px auto;padding:10px}
 #smaller[hidden]{display:none}
-#quality{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));color:#405777;font:600 14px/1.4 system-ui,sans-serif}
+#storage-warning{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);width:max-content;max-width:85vw;background:#365271;color:white;padding:10px 16px;border-radius:25px;font:14px system-ui;pointer-events:none}
+#quality{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:max(14px,env(safe-area-inset-left));color:#405777;font:600 14px/1.4 system-ui,sans-serif}
 #quality summary,#options{background:linear-gradient(135deg,#f3f7fc,#e0e7f2);box-shadow:5px 6px 13px #7183a652,-5px -5px 12px #ffffffce}
 #quality summary{display:flex;align-items:center;gap:7px;width:fit-content;padding:0 15px;height:40px;border-radius:24px;cursor:pointer;user-select:none}
 #quality summary::-webkit-details-marker{display:none}
 #quality svg{width:18px;height:18px;stroke:#ff793f;fill:none;stroke-width:2.3;stroke-linecap:round}
 #quality-name{color:#637a99;font-weight:500}
 #quality[open] summary{box-shadow:inset 2px 3px 6px #7588a64d,inset -3px -3px 6px #fff}
-#options{position:absolute;top:50px;width:min(272px,calc(100vw - 32px));box-sizing:border-box;border-radius:20px;padding:16px;max-height:calc(100dvh - 85px);overflow:auto}
+#options{position:absolute;bottom:50px;width:min(272px,calc(100vw - 32px));box-sizing:border-box;border-radius:20px;padding:16px;max-height:calc(100dvh - 85px);overflow:auto}
 #options div{display:flex;gap:3px;padding:4px;border-radius:15px;box-shadow:inset 2px 3px 6px #7183a64d,inset -2px -2px 5px #fff}
 #options button{font:inherit;flex:1;border:0;background:none;cursor:pointer;color:inherit;border-radius:12px;padding:9px 2px}
 #options button[aria-pressed=true]{color:#fff;background:linear-gradient(140deg,#ff874d,#ed5a28);box-shadow:0 2px 5px #bd572b54}
@@ -55,6 +56,7 @@ main{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden}
   </section>
 </details>
 </main>
+<div id="storage-warning" role="status" hidden>无法保存登录凭据，关闭页面后可能无法找回游客账号</div>
 <div id="loading">
   <output role="status">正在加载 Soluna…</output>
   <a id="smaller" hidden>下载慢？改用体积更小的兼容版</a>
@@ -137,18 +139,22 @@ async function start() {
     preRun:[m => {
       files.forEach(([name,data]) => m.FS.writeFile("/"+name,data))
       try {
-        const name=localStorage.getItem("pebble.nickname")
-        if (name) m.FS.writeFile("/nickname",name)
+        const guest=localStorage.getItem("pebble.guest")
+        if (guest) m.FS.writeFile("/guest",guest)
       } catch {}
       fs=m.FS
     }],
     print(message) {
       if (frames.activity(message)) return
       if (/device was destroyed/i.test(message)) showError("图形设备已断开")
-      if (!message.endsWith("[Pebble] nickname saved")) return console.log(message)
+      if (!message.endsWith("[Pebble] guest saved")) return console.log(message)
       try {
-        localStorage.setItem("pebble.nickname",fs.readFile("/nickname",{encoding:"utf8"}))
-      } catch {}
+        localStorage.setItem("pebble.guest",fs.readFile("/guest",{encoding:"utf8"}))
+      } catch {
+        const warning=document.getElementById("storage-warning")
+        warning.hidden=false
+        setTimeout(()=>{warning.hidden=true},8000)
+      }
     },
     printErr(message) {
       console.error(message)

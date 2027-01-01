@@ -6,9 +6,22 @@ local offline=assert(load(assert(file.load "game.lua"),"@game.lua","t"))()
 local g=offline
 local endpoint=os.getenv("SNAKE_WS") or (file.exist("endpoint.txt") and file.load("endpoint.txt"))
 local menu=require "client.menu"
+local globe=require "client.globe"
 local appearance=require "client.appearance"
 local social=endpoint and require "client.social"
+local account,lobby,ui,hud
 local choosing,failure=true,0
+if endpoint then
+    local ok,result=pcall(require("client.start"),endpoint)
+    if ok then
+        account=result
+        ui=require "client.ui"
+        lobby=require("client.lobby")(account)
+        hud=require "client.hud"
+    else
+        endpoint,failure=nil,4
+    end
+end
 local args = ...
 local batch = args.batch
 local cb = {}
@@ -23,8 +36,19 @@ local function toggle()
 end
 local names={
     "bead","beadShade","fruit","fruitShade","face","blink","grin","wink","tongue","scarf","lagoon","spots",
+    "globe","enemy","morsel","pointer",
     "play","pause","retry","online","offline","nickname","home","button","github","score","joining","unavailable","wordmark",
 }
+if endpoint then
+    for _,n in ipairs{"coin","plus","chev","book","cup","spark","vs","classic","padIcon","boost","aura",
+        "bubble","frost","warning","nova"} do
+        names[#names+1]=n
+    end
+    for i=1,7 do
+        names[#names+1]="power"..i
+        if i>1 then names[#names+1]="hat"..i end
+    end
+end
 for i=0,9 do names[#names+1]=tostring(i) end
 local image=require "soluna.image"
 local padded={}
@@ -79,9 +103,9 @@ local function byte(x)
 end
 -- All pearl layers share one alpha mask. Canvas only needs their colors.
 local skins,smallSkins={},{}
-local mask,mw,mh
+local silkMask,mw,mh
 if not args.trail then
-    mask,mw,mh=image.load(assert(file.load("art/silk.png")))
+    silkMask,mw,mh=image.load(assert(file.load("art/silk.png")))
 end
 local function pearls(list,prefix,mask,w,h)
     -- Preserve the sampling margin when the atlas trims transparency.
@@ -99,8 +123,8 @@ local function pearls(list,prefix,mask,w,h)
         end
     end
 end
-pearls(skins,"silk",mask,mw,mh)
-if mask and image.resize then pearls(smallSkins,"fine",image.resize(mask,mw,mh,.5)) end
+pearls(skins,"silk",silkMask,mw,mh)
+if silkMask and image.resize then pearls(smallSkins,"fine",image.resize(silkMask,mw,mh,.5)) end
 texture("halo",80,function(x,y)
     local fade=math.max(0,1-math.sqrt(x*x+y*y)/40)
     return string.char(255,154,74,byte(150*fade*fade))
@@ -155,10 +179,12 @@ local function leave()
     g.reset()
     dragging,swipeX,swipeY,sx,sy=false,nil,nil,0,0
     choosing=true
+    if lobby then
+        lobby.home()
+        if account.ready then account.request("profile") end
+    end
 end
-local function choose(mode)
-    if mode=="nickname" then social.edit() return end
-    if social then social.finish() end
+local function choose(mode,role)
     if not mode then return end
     pressed=nil
     failure=0
@@ -168,44 +194,91 @@ local function choose(mode)
     elseif mode=="offline" then
         choosing=false
         g.toggle()
-    elseif endpoint then
-        local ok,session=pcall(function() return require("client.start")(endpoint,social.name) end)
-        if ok then
-            g,choosing=session,false
-            g.viewport(cx,cy)
-        else print("Online unavailable",session) failure=3 end
+    elseif account and account.ready then
+        if g~=offline then g.close() end
+        lobby.home()
+        g,choosing=account.play(mode,role),false
+        g.viewport(cx,cy)
     end
 end
 
 local keys={[262]={1,0},[263]={-1,0},[264]={0,1},[265]={0,-1}}
 keys[87],keys[65],keys[83],keys[68]=keys[265],keys[263],keys[264],keys[262]
 local held={}
+local function act(action)
+    if not action then return end
+    if choosing or lobby and lobby.page=="pay" then
+        if lobby then
+            local mode,role=lobby.act(action)
+            if mode then choose(mode,role) else sound("tap") end
+        else choose(action) end
+    elseif action=="home" then leave() sound("tap")
+    elseif action=="board" then g.expanded=not g.expanded sound("tap")
+    elseif action=="toggle" then toggle()
+    elseif action=="again" then choose(g.mode,g.role)
+    elseif action=="map" then g.largeMap=not g.largeMap
+    elseif action=="cast" then g.cast() sound("tap")
+    elseif action=="speed" then g.speed(not g.boost)
+    elseif action=="coins" then lobby.pay("death")
+    elseif action=="revive" then toggle()
+    elseif action=="finish" then g.finish() end
+end
 function cb.char(value)
     if choosing and social then social.char(value) end
 end
 function cb.key(k,state)
     if choosing and social and social.key(k,state) then return end
-    if state~=1 then held[k]=nil; return end
+    if state~=1 then
+        held[k]=nil
+        if (k==340 or k==344) and g~=offline then g.speed(false) end
+        return
+    end
     if held[k] then return end
     held[k]=true
     if choosing then
-        if k==79 then choose("online")
+        if lobby and lobby.page~="home" then
+            if k==256 then act("back")
+            elseif lobby.page=="shop" and (k==262 or k==263) then act(k==262 and "next" or "prev") end
+        elseif k==79 and lobby then act("classic")
+        elseif k==257 and lobby and account.ready then act("battle")
         elseif k==32 or k==257 then choose("offline")
         elseif keys[k] then choose("offline") g.steer(table.unpack(keys[k])) end
+    elseif lobby and lobby.page=="pay" then
+        if k==256 then act("back") end
+    elseif k==256 and g.aim then g.aim=false
+    elseif (k==256 or k==79) and g.dead and not g.result then g.finish()
     elseif k==256 or k==79 then leave()
     elseif keys[k] then g.steer(table.unpack(keys[k]))
-    elseif k==32 or k==257 then toggle()
+    elseif g~=offline and (k==340 or k==344) then g.speed(true)
+    elseif k==32 or k==257 then
+        if g==offline then toggle()
+        elseif g.result then act("again")
+        elseif g.dead then act("finish")
+        elseif g.mode~="classic" and g.stats.uses and g.stats.uses>0 then act("cast") end
     elseif k==82 then
-        if g==offline then g.reset() else leave() end
+        if g==offline then g.reset()
+        elseif g.dead and g.mode=="battle" and not g.result then act("revive")
+        else leave() end
     end
 end
 
 local function hit(x,y)
     local u,v=x/scale,y/scale
-    if choosing then return menu.hit(u,v,width,height,endpoint) end
+    if choosing then
+        if ui then return ui.hit(u,v) end
+        return menu.hit(u,v,width,height,false)
+    end
+    if not g.dead and g.state~="connecting" and globe.hit(g,width,height,u,v) then return "map" end
+    if g~=offline then
+        local target=ui.hit(u,v)
+        if target then return target end
+        if g.dead then return end
+        if social.hit(g,u,v,width,height) then return "board" end
+        if g.aim then return "target" end
+        return
+    end
     if (u-width+76)^2+(v-76)^2<54^2 then return "home" end
-    if (g==offline or g.dead) and (u-width+192)^2+(v-76)^2<54^2 then return "toggle" end
-    if g~=offline and social.hit(g,u,v,width,height) then return "board" end
+    if (u-width+192)^2+(v-76)^2<54^2 then return "toggle" end
 end
 function cb.touch_moved(x,y)
     if pressed and hit(x,y)~=pressed then pressed=nil end
@@ -224,11 +297,18 @@ function cb.touch_moved(x,y)
         if r>10 then g.steer(x,y) end
     end
 end
+-- A second finger may cast or toggle speed while the first holds the stick.
+function cb.secondary(x,y)
+    if choosing or g==offline or g.state~="run" then return end
+    local action=hit(x,y)
+    if action=="target" then g.cast(x/scale-cx,y/scale-cy)
+    elseif action=="cast" or action=="speed" then act(action) end
+end
 function cb.touch_begin(x,y)
     local u,v=x/scale,y/scale
     pressed=hit(x,y)
     if choosing and not pressed and social then social.finish() end
-    if pressed or choosing then return end
+    if pressed or choosing or g.dead then return end
     if (u-cx)^2+(v-padY)^2<145^2 then
         dragging=true
         cb.touch_moved(x,y)
@@ -240,6 +320,7 @@ end
 function cb.window_focus(focused)
     if not focused then
         held={}
+        if g~=offline then g.speed(false) end
         cb.touch_cancelled()
     end
 end
@@ -247,10 +328,8 @@ function cb.touch_end(x,y)
     local action=pressed
     cb.touch_cancelled()
     if not action or (x and y and hit(x,y)~=action) then return end
-    if choosing then choose(action)
-    elseif action=="home" then leave() sound("tap")
-    elseif action=="board" then g.expanded=not g.expanded sound("tap")
-    elseif action=="toggle" then toggle() end
+    if action=="target" then g.cast((x or mx)/scale-cx,(y or my)/scale-cy)
+    else act(action) end
 end
 function cb.mouse_move(x,y)
     mx,my=x,y
@@ -296,7 +375,10 @@ end
 local function position(s,i,t)
     local p=s.body[i]
     if not s.previousTail then return p.x,p.y end
-    local q=s.body[i+1] or s.previousTail
+    local q
+    if s.stride==2 then
+        q=s.body[i+2] or (i<#s.body and s.penultimate or s.previousTail)
+    else q=s.body[i+1] or s.previousTail end
     return q.x+(p.x-q.x)*t,q.y+(p.y-q.y)*t
 end
 
@@ -310,6 +392,7 @@ local function snake(s,h,id,t)
     local step=choosing and 2 or 1
     local head=choosing and appearance.menuHead or appearance.head
     local meal=s.meal and g.time+t-s.meal
+    local ghost=s.role==7 and (choosing or (s.passive or 0)>0)
     local count=0
     for i,p in ipairs(body) do
         if visible(p,h) then
@@ -322,12 +405,20 @@ local function snake(s,h,id,t)
             samples[count]=sample
             sample.x,sample.y=position(s,i,t)
             sample.r,sample.index=r,index
-            if not args.trail and count%2==1 then draw("shadow",sample.x,sample.y+1,r/21) end
+            if not ghost and not args.trail and count%2==1 then draw("shadow",sample.x,sample.y+1,r/21) end
         end
     end
     if count==0 then return end
     local skinID=skins[id] and id or 2+(id-2)%(#skins-1)
-    if args.trail then
+    if s.role and s.role>1 then skinID=appearance.roleSkin[s.role] end
+    if ghost then
+        for i=count,1,-6*step do
+            local p=samples[i]
+            draw("bubble",p.x,p.y,p.r/72)
+        end
+        local p=samples[1]
+        if p.index==1 then draw("bubble",p.x,p.y,p.r/72) end
+    elseif args.trail then
         args.trail(samples,count,skinID)
     else
         local fine=not choosing and scale<=1.4 and smallSkins[skinID]
@@ -338,8 +429,8 @@ local function snake(s,h,id,t)
             local stride=choosing and 3 or (skinID==1 and j==1) and 1 or 2
             local k=(j-1)/(#skin-1)
             k=k*(.5+.5*k)
-            local texture=skin[j]
-            local scale=(1-.67*k)/(fine and 16 or 32)
+            local layerName=skin[j]
+            local layerScale=(1-.67*k)/(fine and 16 or 32)
             local flat=false
             for i=1,count,stride do
                 local p=samples[i]
@@ -348,23 +439,27 @@ local function snake(s,h,id,t)
                 if p.r==20 then
                     if not flat then
                         flat=true
-                        batch:layer(20*scale,h.x-5.2*k,h.y-8.8*k)
+                        batch:layer(20*layerScale,h.x-5.2*k,h.y-8.8*k)
                     end
-                    batch:add(sprites[texture],(p.x-h.x)/(20*scale),(p.y-h.y)/(20*scale))
+                    batch:add(sprites[layerName],(p.x-h.x)/(20*layerScale),(p.y-h.y)/(20*layerScale))
                 else
                     if flat then batch:layer() flat=false end
                     local offset=p.r*k
-                    draw(texture,p.x-offset*.26,p.y-offset*.44,p.r*scale)
+                    draw(layerName,p.x-offset*.26,p.y-offset*.44,p.r*layerScale)
                 end
             end
             if flat then batch:layer() end
         end
     end
-    appearance.pattern(batch,draw,samples,count,skinID,step)
+    if not s.role or s.role==1 then appearance.pattern(batch,draw,samples,count,skinID,step) end
     if samples[1].index==1 then
         local time=not choosing and g==offline and (g.time+t)/60 or last
-        appearance.face(batch,draw,samples[1],s,time,id,choosing)
+        local p=samples[1]
+        appearance.face(batch,draw,p,s,time,id,choosing)
+        if (s.shield or 0)>0 then draw("aura",p.x,p.y,.34) end
+        if (s.frozen or 0)>0 then draw("frost",p.x,p.y,.35) end
     end
+    appearance.accessories(draw,samples,count,s.role,step,choosing)
 end
 
 local function clamp(t)
@@ -405,7 +500,7 @@ local activity
 local function updateActivity()
     if soluna.platform~="wasm" then return end
     local mode="play"
-    if choosing then mode="menu"
+    if choosing then mode=lobby and lobby.page~="home" and "waiting" or "menu"
     elseif g==offline then
         if g.state~="run" and not g.death and not dragging and sx*sx+sy*sy<1 then mode="paused" end
     elseif g.state=="connecting" or g.dead or g.age>=.6 then mode="waiting" end
@@ -420,11 +515,20 @@ function cb.frame()
     local elapsed=math.max(0,now-last)
     local dt=math.min(.1,elapsed)
     last=now
+    if account then
+        ui.begin(batch,draw,width,height,pressed,now,args.round)
+        account.update(elapsed)
+    end
     if choosing then
         updateActivity()
         batch:layer(scale,0,0)
-        menu.draw(batch,draw,snake,width,height,now,social,failure>0,pressed,scale)
-        button("github","github",width-76,height-76)
+        if lobby then
+            lobby.draw(snake,scale)
+            lobby.messages()
+        else
+            menu.draw(batch,draw,snake,width,height,now,nil,failure>0,pressed,scale)
+            button("github","github",width-76,height-76)
+        end
         batch:layer()
         failure=math.max(0,failure-dt)
         return
@@ -432,7 +536,7 @@ function cb.frame()
     if activity=="paused" or elapsed>1 then dt=0 end
     sound(g.update(g==offline and dt or elapsed))
     updateActivity()
-    if g.error then print("Online disconnected",g.error) leave() failure=3 return end
+    if g.error then lobby.error(g.error) leave() return end
     if not dragging then
         local k=math.exp(-18*dt)
         sx,sy=sx*k,sy*k
@@ -464,15 +568,15 @@ function cb.frame()
         snake(other,h,other.id and other.id+1 or i,t)
     end
     if g.death then scatter() elseif not g.dead then snake(g.player,h,1,t) end
-    if g~=offline then social.tags(batch,g,h,cx,cy) end
+    if g~=offline then hud.effects(g,h) social.tags(batch,g,h,cx,cy) end
     batch:layer()
 
-    draw("score",169,76,.5)
-    digits(g.score,104,76,.58,118)
-    digits(g.best,248,76,.32,88)
-    button("home","home",width-76,76)
-    if g.state=="connecting" and not g.tick then draw("joining",cx+32,76,.5) end
-    if g==offline or g.dead then
+    if g==offline then
+        globe.draw(batch,draw,g,width,height)
+        draw("score",169,76,.5)
+        digits(g.score,104,76,.58,118)
+        digits(g.best,248,76,.32,88)
+        button("home","home",width-76,76)
         button("toggle",({ready="play",paused="play",run="pause"})[g.state] or "retry",width-192,76)
     end
     draw("well",cx,padY)
@@ -484,7 +588,10 @@ function cb.frame()
         batch:add(sprites.direction)
         batch:layer()
     end
-    if g~=offline then social.board(batch,g,width,height,args.panel) end
+    if g~=offline then
+        hud.draw(g,account,lobby,args.panel)
+        lobby.messages()
+    end
     batch:layer()
 end
 return cb

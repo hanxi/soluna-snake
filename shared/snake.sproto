@@ -2,10 +2,33 @@
     version 0 : integer
     resume 1 : binary
     name 2 : string
+    guest 3 : string
+    mode 4 : string
+    role 5 : integer
+    halfWidth 6 : integer
+    halfHeight 7 : integer
 }
 .Input {
     seq 0 : integer
     angle 1 : integer
+    boost 2 : boolean
+}
+.Cast {
+    life 0 : integer
+    x 1 : integer
+    y 2 : integer
+}
+.View {
+    halfWidth 0 : integer
+    halfHeight 1 : integer
+}
+.Request {
+    action 0 : string
+    guest 1 : string
+    value 2 : integer
+    name 3 : string
+    request 4 : string
+    mode 5 : string
 }
 .Client {
     join 0 : Join
@@ -14,6 +37,57 @@
     resync 3 : integer
     ping 4 : integer
     leave 5 : boolean
+    account 6 : Request
+    cast 7 : Cast
+    finish 8 : integer
+    viewport 9 : View
+}
+.Profile {
+    id 0 : integer
+    name 1 : string
+    coins 2 : integer
+    equipped 3 : integer
+    owned 4 : *integer
+    games 5 : integer
+    kills 6 : integer
+    best 7 : integer
+    classic 8 : integer
+    battle 9 : integer
+}
+.Role {
+    id 0 : integer
+    name 1 : string
+    kind 2 : string
+    skill 3 : string
+    price 4 : integer
+    tip 5 : string
+    duration 6 : integer
+    uses 7 : integer
+    cooldown 8 : integer
+}
+.Pack {
+    id 0 : integer
+    yuan 1 : integer
+    coins 2 : integer
+}
+.Leader {
+    id 0 : integer
+    name 1 : string
+    best 2 : integer
+}
+.Account {
+    action 0 : string
+    error 1 : string
+    guest 2 : string
+    bonus 3 : integer
+    mock 4 : boolean
+    profile 5 : Profile
+    roles 6 : *Role
+    packs 7 : *Pack
+    amount 8 : integer
+    leaders 9 : *Leader
+    mode 10 : string
+    request 11 : string
 }
 .Welcome {
     player 0 : integer
@@ -22,6 +96,9 @@
     width 3 : integer
     height 4 : integer
     capacity 5 : integer
+    units 6 : integer
+    mode 7 : string
+    role 8 : integer
 }
 .Snake {
     id 0 : integer
@@ -31,6 +108,13 @@
     angle 4 : integer
     points 5 : binary
     fresh 6 : boolean
+    role 7 : integer
+    boost 8 : boolean
+    jump 9 : integer
+    frozen 10 : integer
+    shield 11 : integer
+    passive 12 : integer
+    immune 13 : integer
 }
 .Food {
     id 0 : integer
@@ -44,6 +128,15 @@
     life 2 : integer
     online 3 : boolean
     final 4 : integer
+    score 5 : integer
+}
+.Shot {
+    id 0 : integer
+    x 1 : integer
+    y 2 : integer
+    kind 3 : integer
+    left 4 : integer
+    angle 5 : integer
 }
 .State {
     tick 0 : integer
@@ -58,10 +151,41 @@
     score 9 : integer
     players 10 : *Player
     ranks 11 : *integer
+    shots 12 : *Shot
+    kills 13 : integer
+    revives 14 : integer
+    uses 15 : integer
+    cooldown 16 : integer
+    peak 17 : integer
+    cause 18 : string
+    killer 19 : integer
+    rank 20 : integer
+    duration 21 : integer
+    role 22 : integer
+}
+.Summary {
+    mode 0 : string
+    role 1 : integer
+    peak 2 : integer
+    kills 3 : integer
+    rank 4 : integer
+    revives 5 : integer
+    duration 6 : integer
+    score 7 : integer
+    reward 8 : integer
+    match 9 : string
+}
+.Result {
+    summary 0 : Summary
+    profile 1 : Profile
 }
 .Server {
     welcome 0 : Welcome
     state 1 : State
     pong 2 : integer
     error 3 : string
+    account 4 : Account
+    notice 5 : string
+    profile 6 : Profile
+    result 7 : Result
 }

@@ -1,0 +1,17 @@
+.player {
+    _version 0 : integer
+    rid 1 : integer
+    name 2 : string
+    coins 3 : integer
+    owned 4 : integer
+    equipped 5 : integer
+    games 6 : integer
+    kills 7 : integer
+    classic 8 : integer
+    battle 9 : integer
+    day 10 : integer
+    created 11 : integer
+    login 12 : integer
+    operations 13 : entity_operations
+    pending 14 : string
+}

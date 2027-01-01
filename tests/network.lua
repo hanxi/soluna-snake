@@ -140,3 +140,33 @@ g.update(.26)
 assert(connections==before+1 and g.state=="run")
 assert(sent[#sent].input.seq==1 and sent[#sent].input.angle==16384)
 print("input coalescing, resync, burst and reconnect passed")
+
+-- A room with a committed settlement replays welcome + result on resume,
+-- without an intervening world snapshot. The results must still be usable.
+local account={profile={coins=90}}
+g=start("test",{pencode=identity,pdecode=identity},nil,"Test",{mode="battle",account=account})
+send{welcome={player=1,width=8000,height=8000,units=8,role=1,resume="one"}}
+send{state={tick=60,life=7,ack=0,score=20,dead=true,role=1,rank=1}}
+g.update(0)
+g.finish()
+assert(sent[#sent].finish==7)
+g.update(5.1)
+assert(g.state=="connecting")
+send{welcome={player=1,width=8000,height=8000,units=8,role=1,resume="two"}}
+send{result={summary={score=20,reward=35},profile={coins=125}}}
+g.update(.26)
+assert(g.closed and g.dead and g.state=="over" and g.result.reward==35)
+assert(account.profile.coins==125 and not g.waiting)
+assert(sent[#sent-1].join.resume=="one" and sent[#sent].leave)
+print("lost settlement reply, replay and seat release passed")
+
+-- With an expired seat, never silently start another match from the death panel.
+g=start("test",{pencode=identity,pdecode=identity},nil,"Test",{mode="battle"})
+send{welcome={player=1,width=8000,height=8000,units=8,role=1,resume="expired"}}
+send{state={tick=60,life=7,ack=0,score=20,dead=true,role=1,rank=1}}
+g.update(0)
+g.update(5.1)
+send{error="RESUME_EXPIRED"}
+g.update(.26)
+assert(g.error=="RESUME_EXPIRED" and sent[#sent].join.resume=="expired")
+print("expired dead seat returns to lobby passed")

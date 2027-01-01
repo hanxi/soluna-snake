@@ -21,7 +21,8 @@ local function estimate(g,me,clock)
         end
         s.target=g.pending[index].angle*tau/65536
         rules.turn(s,true)
-        x,y=x+4*s.dx,y+4*s.dy
+        local step=g.pending[index].boost and 8 or 4
+        x,y=x+step*s.dx,y+step*s.dy
     end
     return x,y
 end
@@ -30,7 +31,7 @@ end
 local function reconcile(g,me,clock)
     local player=g.player
     local x,y=0,0
-    if player.id~=me.id or g.age>1 then
+    if player.id~=me.id or g.age>1 or me.jump~=player.jump or (me.frozen>0)~=((player.frozen or 0)>0) then
         local head=me.body[1]
         player={id=me.id,dx=me.dx,dy=me.dy,body={}}
         local prev=head
@@ -46,12 +47,18 @@ local function reconcile(g,me,clock)
     end
     player.errorX,player.errorY=x,y
     player.length=#me.body
+    player.role,player.boost,player.jump=me.role,me.boost,me.jump
+    player.shield,player.passive,player.immune,player.frozen=me.shield,me.passive,me.immune,me.frozen
+    if player.frozen>0 then
+        player.errorX,player.errorY,g.accumulator,g.boost=0,0,0,false
+    end
     if not g.target then player.dx,player.dy=me.dx,me.dy end
 end
 
 local function advance(g,dt)
     local p=g.player
     if g.dead or not p.id then return end
+    if p.frozen>0 then g.camera=p.body[1] return end
     -- Coast through late packets, but stop predicting during a disconnect.
     g.accumulator=g.accumulator+math.min(dt,math.max(0,.6-g.age))
     while g.accumulator>=1/60 do
@@ -62,10 +69,13 @@ local function advance(g,dt)
         local k=1/math.max(8,math.sqrt(x*x+y*y))
         p.errorX,p.errorY=x*(1-k),y*(1-k)
         local body=p.body
-        local h=body[1]
-        p.previousTail=body[#body]
-        table.insert(body,1,{x=h.x+4*p.dx+x*k,y=h.y+4*p.dy+y*k})
-        if #body>p.length then table.remove(body) end
+        p.stride=g.boost and 2 or 1
+        p.previousTail,p.penultimate=body[#body],body[#body-1]
+        for _=1,p.stride do
+            local h=body[1]
+            table.insert(body,1,{x=h.x+4*p.dx+x*k/p.stride,y=h.y+4*p.dy+y*k/p.stride})
+            if #body>p.length then table.remove(body) end
+        end
     end
     g.camera=p.body[1]
 end
@@ -79,9 +89,14 @@ local function apply(g,state)
     local trails,items=g.trails,g.items
     for _,id in ipairs(state.removed or {}) do trails[id]=nil end
     for _,id in ipairs(state.eaten or {}) do items[id]=nil end
-    for _,f in ipairs(state.food or {}) do items[f.id]={x=f.x/16,y=f.y/16,tier=f.tier} end
+    for _,f in ipairs(state.food or {}) do items[f.id]={x=f.x/g.units,y=f.y/g.units,tier=f.tier} end
     for _,s in ipairs(state.snakes or {}) do
         trails[s.id]=scene.append(g,s,s.id==state.life)
+    end
+    g.shots=state.shots or {}
+    for _,b in ipairs(g.shots) do
+        b.x,b.y=b.x/g.units,b.y/g.units
+        b.angle=(b.angle or 0)*math.pi/32768
     end
     if state.players then
         g.players,g.names,g.count={},{},0
@@ -94,9 +109,11 @@ local function apply(g,state)
     if state.ranks then g.ranks=state.ranks end
     if g.life~=state.life then
         g.pending,g.target,g.sentAngle,g.player.id={},nil,nil,nil
+        g.boost,g.sentBoost,g.aim,g.waiting=false,false,false,nil
     end
     scene.snapshot(g,state)
     g.life,g.tick=state.life,state.tick
+    g.stats=state
     g.state=state.dead and "over" or "run"
     if state.dead and not g.dead then g.event="burst"
     elseif state.score>g.score and state.base then g.event="bite" end
@@ -112,12 +129,15 @@ local function render(g,dt)
     scene.render(g,dt)
 end
 
-return function(endpoint,codec,ca,name)
+return function(endpoint,codec,ca,name,opts)
+    opts=opts or {}
     local g={score=0,best=0,state="connecting",time=0,age=0,accumulator=0,foodTypes=rules.foodTypes,
-        food={},snakes={},halfWidth=math.huge,halfHeight=math.huge,player=rules.snake(0,0,0,4),camera={x=0,y=0},pending={}}
+        mode=opts.mode,food={},snakes={},shots={},stats={},units=16,halfWidth=400,halfHeight=400,player=rules.snake(0,0,0,4),camera={x=0,y=0},pending={}}
     local conn,token,seq,clock,retry,last,attempts,dirty,nextInput,received
+    local viewDirty,nextView=false,0
     clock,retry,attempts,nextInput=0,0,0,0
     local function lost(reason)
+        if g.closed or g.result then return end
         if conn then conn:close() conn=nil end
         g.state="connecting"
         attempts=attempts+1
@@ -132,7 +152,10 @@ return function(endpoint,codec,ca,name)
         local err
         conn,err=net.websocket{
             url=endpoint,ca_pem=ca,max_message=1024*1024,
-            on_open=function() g.send{join={version=2,resume=token,name=name}} end,
+            on_open=function()
+                g.send{join={version=2,resume=token,name=name,mode=opts.mode,role=opts.role,guest=opts.guest,
+                    halfWidth=math.ceil(g.halfWidth),halfHeight=math.ceil(g.halfHeight)}}
+            end,
             on_message=function(_,data,kind)
                 if kind~="binary" then return lost("unexpected text") end
                 local msg=codec:pdecode("Server",data)
@@ -140,14 +163,26 @@ return function(endpoint,codec,ca,name)
                     last=clock
                     local w=msg.welcome
                     g.id,g.capacity=w.player,w.capacity
+                    g.units,g.role=w.units or 16,w.role
                     g.width,g.height,token,g.room=w.width,w.height,w.resume,w.room
                     dirty=g.target~=nil
                 elseif msg.state then
                     if apply(g,msg.state) then
                         received,last,attempts=true,clock,0
                     end
+                elseif msg.result then
+                    if opts.account and msg.result.profile then opts.account.profile=msg.result.profile end
+                    -- A resumed settlement has no state packet before the receipt.
+                    g.state,g.dead="over",true
+                    g.result,g.waiting=msg.result.summary,nil
+                    g.close()
+                elseif msg.profile then
+                    if opts.account then opts.account.profile=msg.profile end
+                    g.waiting=nil
+                elseif msg.notice then
+                    g.notice,g.waiting=msg.notice,nil
                 elseif msg.error then
-                    if msg.error=="RESUME_EXPIRED" then token=nil g.life=nil
+                    if msg.error=="RESUME_EXPIRED" and not (opts.mode and g.dead) then token=nil g.life=nil
                     else g.error=msg.error end
                     lost(msg.error)
                 end
@@ -157,7 +192,9 @@ return function(endpoint,codec,ca,name)
         if not conn then lost(err) end
     end
     function g.update(dt)
+        if g.closed then return end
         clock=clock+dt
+        if g.waiting and g.waiting<clock then g.waiting=nil end
         -- Keep timeout accounting on real time after a suspended browser tab.
         -- Never simulate the entire time spent away on top of a fresh packet.
         if dt>.1 then
@@ -179,13 +216,19 @@ return function(endpoint,codec,ca,name)
             g.age=0
         end
         if conn and clock-last>5 then lost("timeout") end
+        -- Resizing a desktop window can emit hundreds of events per second.
+        if viewDirty and conn and g.state~="connecting" and clock>=nextView then
+            g.send{viewport={halfWidth=math.ceil(g.halfWidth),halfHeight=math.ceil(g.halfHeight)}}
+            viewDirty,nextView=false,clock+.25
+        end
         -- Keep only the latest unsent direction if acknowledgements stall.
         if g.state=="run" and dirty and g.target and clock>=nextInput and #g.pending<10 then
             local angle=math.floor(g.target*65536/tau+.5)%65536
-            if angle~=g.sentAngle then
+            if angle~=g.sentAngle or (g.boost or false)~=(g.sentBoost or false) then
                 seq=seq+1
-                g.pending[#g.pending+1]={seq=seq,angle=angle,sent=clock}
-                g.send{input={seq=seq,angle=angle}}
+                g.pending[#g.pending+1]={seq=seq,angle=angle,sent=clock,boost=g.boost}
+                g.send{input={seq=seq,angle=angle,boost=g.boost}}
+                g.sentBoost=g.boost
                 g.sentAngle,nextInput=angle,clock+.05
             end
             dirty=false
@@ -205,15 +248,46 @@ return function(endpoint,codec,ca,name)
             g.target,dirty=math.atan(y,x),true
         end
     end
+    function g.speed(on)
+        if g.state~="run" or g.player.frozen>0 then return end
+        g.boost=on
+        g.target=g.target or math.atan(g.player.dy,g.player.dx)
+        dirty=true
+    end
+    function g.cast(x,y)
+        if g.state~="run" or not g.life then return end
+        if g.player.frozen>0 then g.notice="FROZEN" return end
+        if (g.stats.uses or 0)<=0 then g.notice="EMPTY" return end
+        if (g.stats.cooldown or 0)>0 then g.notice="COOLDOWN" return end
+        if g.role==3 then
+            if not x then g.aim=not g.aim return end
+            g.aim=false
+            x=math.floor(g.camera.x+x+.5)%g.width
+            y=math.floor(g.camera.y+y+.5)%g.height
+        end
+        g.send{cast={life=g.life,x=x,y=y}}
+    end
     function g.toggle()
-        if g.state=="over" then g.send{respawn=g.life} end
+        if g.state=="over" and not g.closed and not g.waiting then
+            g.waiting=clock+3
+            g.send{respawn=g.life}
+        end
+    end
+    function g.finish()
+        if g.state=="over" and not g.closed and not g.waiting then
+            g.waiting=clock+3
+            g.send{finish=g.life}
+        end
     end
     function g.close()
+        if g.closed then return end
+        g.closed=true
         if conn and g.state~="connecting" then g.send{leave=true} end
-        if conn then conn:close() end
+        if conn then conn:close() conn=nil end
     end
     function g.viewport(cx,cy)
         g.halfWidth,g.halfHeight,g.foodCenter=cx,cy,nil
+        viewDirty=opts.mode and conn~=nil
     end
     return g
 end

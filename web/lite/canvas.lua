@@ -54,7 +54,7 @@ local function food(tier,x,y,scale)
     canvas.sprite(fruits[tier],x,y,scale)
 end
 local game=assert(loadfile("main.lua")){
-    width=width,height=height,batch=batch,draw=draw,trail=canvas.trail,food=food,panel=canvas.panel
+    width=width,height=height,batch=batch,draw=draw,trail=canvas.trail,food=food,panel=canvas.panel,round=canvas.label
 }
 local social=package.loaded["client.social"]
 if social then
@@ -70,6 +70,6 @@ callbacks={
     frame=function(t) now=t/1000 game.frame() end,
     blur=function() game.window_focus(false) end,
     window_resize=game.window_resize, key=game.key, nickname=game.nickname,
-    touch_begin=game.touch_begin, touch_moved=game.touch_moved,
+    secondary=game.secondary, touch_begin=game.touch_begin, touch_moved=game.touch_moved,
     touch_end=game.touch_end, touch_cancelled=game.touch_cancelled,
 }

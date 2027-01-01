@@ -1,36 +1,10 @@
-local soluna=require "soluna"
 local app=require "soluna.app"
 local label=require "client.label"
 local quad=require "soluna.material.quad"
 local nickname=require "shared.nickname"
 
 local ink,orange,muted=0xff405777,0xffdf602b,0xff7486a2
-local M={}
-local web=soluna.platform=="wasm"
-local function path()
-    return web and "/nickname" or soluna.gamedir("PebbleSnake").."nickname"
-end
-local function read()
-    local f=io.open(path(),"rb")
-    if f then
-        local s=f:read(37)
-        f:close()
-        return s
-    end
-end
-local function save(s)
-    local f=assert(io.open(path(),"wb"))
-    assert(f:write(s))
-    f:close()
-    if web then print("[Pebble] nickname saved") end
-end
-local ok,saved=pcall(read)
-if ok and nickname.valid(saved) then M.name=saved
-else
-    M.name="小蛇"..math.random(1000,9999)
-    pcall(save,M.name)
-end
-
+local M={name="游客"}
 local draft,selected,suppress
 function M.edit()
     draft,selected,suppress=M.name,true,nil
@@ -38,8 +12,7 @@ end
 function M.finish(cancel)
     if not draft then return end
     if not cancel and nickname.valid(draft) and draft~=M.name then
-        M.name=draft
-        pcall(save,M.name)
+        if M.rename then M.rename(draft) end
     end
     draft=nil
     app.set_ime_rect(nil)
@@ -134,7 +107,7 @@ function M.board(batch,g,w,h,panel)
     batch:add(quad.quad(width-32,2,0x4090a1b8),x+16,y+48)
     for i,rank in ipairs(rows) do
         local p=g.players[g.ranks[rank]]
-        local score=p.final or g.trails[p.life].score
+        local score=p.final or p.score or (g.trails[p.life] and g.trails[p.life].score) or 0
         local color=p.id==g.id and orange or ink
         local top=y+52+(i-1)*row
         local state=not p.online and "离线" or p.final and "阵亡" or ""

@@ -1,5 +1,5 @@
 -- Shared by the menu, Canvas and the native sprite renderer.
-local M={}
+local M={roleSkin={1,5,4,9,8,1,1}}
 
 -- Rim and midtone. Use a cool shadow on the white player so it stays
 -- distinct from the pale board even on small screens.
@@ -65,6 +65,22 @@ function M.face(batch,draw,p,s,time,id,menu)
         draw(blink and "blink" or "face",0,0,1/3)
     end
     batch:layer()
+end
+
+-- Keep identity legible when the head is outside the view.
+function M.accessories(draw,points,count,role,step,menu)
+    local p=points[1]
+    if role and role>1 then
+        for i=1,count do
+            local point=points[i]
+            if (point.index-1)%(step*13)==0 and point.index>1 then
+                draw("power"..role,point.x,point.y,point.r/132)
+            end
+        end
+        if p.index==1 then
+            draw("hat"..role,p.x,p.y-(menu and 20 or 18),menu and .32 or .30)
+        end
+    end
 end
 
 return M

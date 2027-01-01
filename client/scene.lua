@@ -15,6 +15,7 @@ function scene.append(g,s,localPlayer)
     if s.fresh then
         body={}
         trail.body,trail.length=body,added
+        if old and s.jump~=old.jump then trail.available=0 end
     else
         assert(old,"missing trail")
         trail.length=math.min(trail.length+added,s.length2//2)
@@ -24,7 +25,7 @@ function scene.append(g,s,localPlayer)
     end
     for i=1,added do
         local x,y=string.unpack(">I2I2",s.points,(added-i)*4+1)
-        body[i]={x=x/16,y=y/16}
+        body[i]={x=x/g.units,y=y/g.units}
     end
     -- The displacement between two samples never changes. Resolve seams
     -- once at packet time instead of twice per point on every display frame.
@@ -36,6 +37,8 @@ function scene.append(g,s,localPlayer)
     end
     local a=s.angle*math.pi/32768
     trail.dx,trail.dy,trail.score=math.cos(a),math.sin(a),s.score
+    trail.role,trail.boost,trail.jump=s.role,s.boost,s.jump
+    trail.frozen,trail.shield,trail.passive,trail.immune=s.frozen or 0,s.shield or 0,s.passive or 0,s.immune or 0
     return trail
 end
 
@@ -77,6 +80,8 @@ local function remote(g,s,centerX,centerY,offset,t)
     local view,body=s.view,s.body
     view.name=g.names and g.names[s.id]
     view.dx,view.dy=s.dx,s.dy
+    view.role,view.boost,view.frozen=s.role,s.boost,s.frozen
+    view.shield,view.passive,view.immune=s.shield,s.passive,s.immune
     local length=math.min(s.length,#body-math.max(0,offset))
     view.pointCount=math.max(1,length)
     local list,n=view.body,0
@@ -124,7 +129,7 @@ function scene.render(g,dt)
     snakes[1]=g.player
     for id,s in pairs(g.trails) do
         if id~=g.life then
-            local delay=math.min(s.available,g.remoteDelay)
+            local delay=s.frozen>0 and 0 or math.min(s.available,g.remoteDelay*(s.boost and 2 or 1))
             local offset=math.floor(delay)
             n=n+1
             snakes[n]=remote(g,s,x,y,offset,delay-offset)

@@ -1,9 +1,12 @@
+root = "./"
+skyext_root = root .. "3rd/skyext/"
+game_root = root .. "server/"
+node_entry = "snake"
+app_config_path = "server/etc/snake.app.lua"
+start = "node_main"
 thread = 4
 harbor = 0
-start = "gateway"
 bootstrap = "snlua bootstrap"
-luaservice = "./server/?.lua;./service/?.lua"
-lualoader = "./lualib/loader.lua"
-lua_path = "./?.lua;./lualib/?.lua;./lualib/?/init.lua"
-lua_cpath = "./luaclib/?.so"
-cpath = "./cservice/?.so"
+logservice = "snlua"
+logger = "logger"
+include "etc/paths.conf.lua"

@@ -1,0 +1,147 @@
+local catalog=require "shared.catalog"
+local M={}
+
+function M.spawn(world,s,p,role)
+    s.role=role
+    if world.mode=="legacy" or world.mode=="classic" then return end
+    local cfg=catalog.roles[role]
+    if not p.skill then
+        p.skill={uses=cfg.uses or 0,ready=0,ends=world.time+(cfg.duration or 0)*60}
+    end
+    s.skill=p.skill
+    if p.revives>0 then s.shield=world.time+60*catalog.shield end
+end
+
+function M.status(s,now)
+    local active=s.skill and s.skill.ends>now
+    s.ghost=active and s.role==7
+    s.armored=active and s.role==2
+    s.protected=(s.shield or 0)>now
+    s.frozen=(s.thaw or 0)>now
+    s.passable=s.ghost or s.protected
+end
+
+local function move(w,p,x,y)
+    p.x,p.y=(p.x+x)%w.size,(p.y+y)%w.size
+end
+
+local function blink(w,s,x,y,view)
+    if not x or not y or x<0 or x>=w.size or y<0 or y>=w.size then return false end
+    local dx,dy=w.delta(x-s.body[1].x),w.delta(y-s.body[1].y)
+    if math.abs(dx)>view.x or math.abs(dy)>view.y or dx*dx+dy*dy<40^2 then return false end
+    -- Check the translated trail, including the tail. Sample short blocks with
+    -- a conservative broad phase and only inspect nearby points exactly.
+    for _,other in ipairs(w.snakes) do
+        if other~=s and not other.passable then
+            local i=1
+            while i<=#s.body do
+                local a=s.body[i]
+                local target={x=a.x+dx,y=a.y+dy}
+                local j,closest=1,math.huge
+                while j<=#other.body do
+                    local d=math.sqrt(w.distance(target,other.body[j]))
+                    if d<40 then return false end
+                    local skip=math.max(1,math.floor((d-40)/8))
+                    closest=math.min(closest,d-4*(skip-1))
+                    j=j+skip
+                end
+                i=i+math.max(1,math.floor((closest-40)/4))
+            end
+        end
+    end
+    for _,point in ipairs(s.body) do move(w,point,dx,dy) end
+    s.jump=s.jump+1
+    return true
+end
+
+function M.cast(w,s,target,view)
+    local skill=s and s.skill
+    if not skill or skill.uses<=0 then return "EMPTY" end
+    if s.frozen then return "FROZEN" end
+    if s.protected then return "SHIELD" end
+    if skill.ready>w.time then return "COOLDOWN" end
+    if s.role==3 then
+        if not blink(w,s,target.x,target.y,view) then return "TARGET" end
+    else
+        local h=s.body[1]
+        w.shots[#w.shots+1]={id=w:id(),kind=s.role,owner=s,x=h.x,y=h.y,dx=s.dx,dy=s.dy,
+            born=w.time,ends=w.time+(s.role==5 and 90 or 72)}
+    end
+    skill.uses=skill.uses-1
+    skill.ready=w.time+catalog.roles[s.role].cooldown*60
+end
+
+-- AI uses the same validation, charges and cooldowns as a human.
+function M.bot(w,s)
+    if not s.skill or s.skill.uses==0 or s.skill.ready>w.time or math.random(4)~=1 then return end
+    local h=s.body[1]
+    for _,other in ipairs(w.snakes) do
+        if other~=s and not other.passable then
+            local o=other.body[1]
+            local x,y=w.delta(o.x-h.x),w.delta(o.y-h.y)
+            local forward=x*s.dx+y*s.dy
+            if s.role==3 and x*x+y*y<160^2 then
+                return M.cast(w,s,{x=(h.x+360*s.dx)%w.size,y=(h.y+360*s.dy)%w.size},{x=400,y=400})
+            elseif s.role~=3 and forward>0 and forward<560 and math.abs(x*s.dy-y*s.dx)<70 then
+                return M.cast(w,s)
+            end
+        end
+    end
+end
+
+local function hits(w,shot,s,radius)
+    local i=1
+    while i<=#s.body do
+        local d=math.sqrt(w.distance(shot,s.body[i]))
+        if d<=radius then return true end
+        i=i+math.max(1,math.floor((d-radius)/4))
+    end
+end
+
+function M.kill(w,s,killer,cause)
+    if s.cause then return end
+    s.cause=cause
+    s.killer=killer and killer.role
+    local p=killer and killer.player and w.players[killer.player]
+    if p and p.snake==killer and killer~=s then p.kills=p.kills+1 end
+end
+
+function M.step(w)
+    for i=#w.shots,1,-1 do
+        local b=w.shots[i]
+        local bomb=b.kind==5
+        local age=w.time-b.born
+        local remove=w.time>=b.ends
+        if not bomb or age<=30 then
+            local speed=bomb and 10 or 14
+            move(w,b,b.dx*speed,b.dy*speed)
+        end
+        if not bomb or remove then
+            for _,s in ipairs(w.snakes) do
+                if s~=b.owner and (not b.owner.player or s.player~=b.owner.player)
+                    and not s.passable and not s.cause and hits(w,b,s,bomb and catalog.bombRadius+19 or 31) then
+                    if b.kind==6 then
+                        if (s.immune or 0)<=w.time then
+                            s.thaw=w.time+catalog.freeze*60
+                            s.immune=s.thaw+catalog.thaw*60
+                            s.boost,s.frozen=false,true
+                        end
+                    else
+                        M.kill(w,s,b.owner,bomb and "bomb" or "fire")
+                    end
+                    if not bomb then remove=true break end
+                end
+            end
+        end
+        if remove then
+            if bomb then
+                w.blasts[#w.blasts+1]={id=b.id,x=b.x,y=b.y,kind=8,ends=w.time+18}
+            end
+            table.remove(w.shots,i)
+        end
+    end
+    for i=#w.blasts,1,-1 do
+        if w.blasts[i].ends<=w.time then table.remove(w.blasts,i) end
+    end
+end
+return M

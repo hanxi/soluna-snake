@@ -69,7 +69,7 @@ end
 local function crashed(s,snakes,distance)
     local h=s.body[1]
     for _,other in ipairs(snakes) do
-        if other~=s then
+        if other~=s and not other.passable then
             -- Adjacent samples are four pixels apart. Skip only points
             -- that cannot reach even the widest part of the body.
             local i=1
@@ -77,7 +77,7 @@ local function crashed(s,snakes,distance)
                 local d=math.sqrt(distance(h,other.body[i]))
                 if d<39 then
                     local radius=5+15*math.sqrt(math.min(1,(#other.body-i)/32))
-                    if d<19+radius then return true end
+                    if d<19+radius then return true,other end
                 end
                 i=i+math.max(1,math.floor((d-39)/4))
             end

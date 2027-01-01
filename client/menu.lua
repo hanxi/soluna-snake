@@ -18,9 +18,10 @@ end
 
 -- Use the same trail renderer and pearl lighting as a live game.
 local trails={}
-local function ribbon(batch,snake,id,x,y,scale,angle,phase)
+local function ribbon(batch,snake,id,x,y,scale,angle,phase,role)
     local s=trails[id] or {body={},dx=1,dy=0}
     trails[id]=s
+    s.role=role
     for i=1,92 do
         local p=s.body[i] or {}
         p.x=74-i*1.98
@@ -34,6 +35,8 @@ local function ribbon(batch,snake,id,x,y,scale,angle,phase)
     snake(s,{x=0,y=0},id,1)
     batch:layer()
 end
+
+M.ribbon=ribbon
 
 local fruit={
     {-265,-260,.85},{-292,-58,1.15},{238,-122,.8},{276,130,1.25},
@@ -62,9 +65,9 @@ function M.draw(batch,draw,snake,w,h,t,online,failed,pressed,scale)
     draw("wordmark",0,-68,.5)
     batch:layer()
     if online then online.field(batch,draw,t,k*scale,w*scale/2,h*scale/2) end
-    local function mode(name,y)
+    local function mode(name,top)
         local down=pressed==name
-        draw(name,0,y+(down and 4 or 0),down and .48 or .5)
+        draw(name,0,top+(down and 4 or 0),down and .48 or .5)
     end
     if online then mode("online",118) end
     mode("offline",online and 254 or 100)

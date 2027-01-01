@@ -2,18 +2,30 @@
 
 [在线试玩](https://hanxi.cc/soluna-snake/) · [高清试玩](https://hanxi.cc/soluna-snake/?quality=high) · [直接打开兼容版](https://hanxi.cc/soluna-snake/?lite=1) · [下载 Nightly](https://github.com/hanxi/soluna-snake/releases/tag/nightly) · [联机与部署](docs/online.md)
 
-| 模式选择 | 单机游戏 | 在线游戏 |
-| :---: | :---: | :---: |
-| <a href="docs/screenshots/menu.png"><img src="docs/screenshots/menu.png" alt="首页编辑昵称和选择游戏模式" width="280"></a> | <a href="docs/screenshots/offline.png"><img src="docs/screenshots/offline.png" alt="戴橙色围巾的白蛇在多条彩色 AI 蛇之间转向" width="280"></a> | <a href="docs/screenshots/online.png"><img src="docs/screenshots/online.png" alt="在线满房对局的玩家昵称和排行榜" width="280"></a> |
+用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。拖动摇杆或滑动屏幕控制方向，吃橙色果实变长。可以从自己的身体穿过，撞到其他蛇会死亡。视觉设计参考 @awe0_io 的贪吃蛇视频。
 
-用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。网页版根据浏览器能力和节省流量设置选择 WebGPU 多线程版或 Canvas 兼容版。微信内置浏览器也会检测实际能力，详情见[浏览器兼容模式](docs/online.md#浏览器兼容模式)。首页右下角的 GitHub 按钮通过 `soluna.url.open` 打开[项目仓库](https://github.com/hanxi/soluna-snake)。视觉设计参考 @awe0_io 的贪吃蛇视频。
+- **技能乱斗** 用当前装备的角色加入联机房间。死亡后可花 10 蛇币复活，或结束对局领取奖励。
+- **经典模式** 所有角色只有外观差异。不能使用技能或复活，最高长度单独排名。
+- **单机练习** 在原来的无限地图和 8 条 AI 蛇一起游玩，可暂停，不影响联机数据。
+- **球形小地图** 左下角的箭头指示自己的朝向，红点代表其他蛇，金点标记高分果实。轻触可放大。联机地图为 8000 × 8000，穿过一边会从另一边出现。普通移动、转向和跟随镜头保持原来的手感。
 
-- **网页画质** 打开首页左上角的「画质」可查看渲染方式、分辨率和进入兼容版的原因。两版都能切换省电、自动和高清。手机发热时建议选省电。
-- **认出自己的蛇** 戴橙色围巾、背上有薄荷色斑点的白蛇是你。蛇信指向前进方向。
-- **在线游戏**自动加入有空位的房间。默认每房最多 16 人，人数少时 AI 补位。地图大小为 4000 × 4000，越过边缘会从另一侧出现。死亡后可在原房间重生，联机时无法暂停。
-- **昵称与排名** 点击首页铅笔修改昵称，支持 1～12 个汉字、英文字母或数字。房间排行榜只统计真人，橙色为自己。点击榜单可查看全部名次。
-- **单机游戏**使用无限地图，镜头跟随蛇头，8 条 AI 蛇自动补位。无需连接游戏服务器。
-- **计分**左上角大数字是当前得分，皇冠旁是最高分。单机保留到退出程序，联机保留到离开本次会话。橙点分值为 5、10、20、40，每累计 10 分增长一节。蛇可以穿过自身，撞到其他蛇会死亡并掉落食物。
+## 游客与蛇币
+
+联机版第一次进入大厅时，服务器自动创建游客角色并发放 100 蛇币。以后用本机凭据自动登录。昵称、蛇币、已解锁角色、装备和战绩保存在服务器。**清除凭据或卸载应用可能失去账号访问权限**。点击右上角的资料卡可查看 ID 和修改昵称。
+
+点击左上角蛇币余额或加号进入商店。第一版使用模拟购买，1 元兑换 100 蛇币，点击档位直接到账，不涉及真实支付。点击角色图鉴可免费试用任一角色，试用房间不计战绩和奖励。正式解锁后点击「装备角色」，也可以在大厅通过左右箭头切换。
+
+| 角色 | 蛇币 | 技能乱斗中的能力 |
+| --- | ---: | --- |
+| <img src="art/power1.png" width="28" alt=""> 普通小蛇 | 0 | 吃果实成长，初始拥有 |
+| <img src="art/power2.png" width="28" alt=""> 货车小贪吃蛇 | 5000 | 开局 3 分钟撞蛇不死，其他蛇撞你会死，仍可被技能击中 |
+| <img src="art/power3.png" width="28" alt=""> 黑洞小蛇 | 1500 | 选择视野内空地，整条蛇瞬移，10 次 |
+| <img src="art/power4.png" width="28" alt=""> 火龙小蛇 | 1000 | 沿前进方向发射火球，击杀第一个命中的目标，5 次 |
+| <img src="art/power5.png" width="28" alt=""> 炸弹小蛇 | 1000 | 向前投弹，落地 1 秒后爆炸，击杀圈内敌人，5 次 |
+| <img src="art/power6.png" width="28" alt=""> 雪人小蛇 | 2500 | 发射雪球，冻结命中目标 10 秒，10 枚 |
+| <img src="art/power7.png" width="28" alt=""> 透明小蛇 | 6000 | 开局自动隐身 5 分钟，其他蛇看不到你，技能打不到你，仍要避开蛇身 |
+
+网页版自动选择 WebGPU 或 Canvas，可在首页左下角切换画质。详见[浏览器兼容模式](docs/online.md#浏览器兼容模式)。右下角的 GitHub 按钮打开[项目仓库](https://github.com/hanxi/soluna-snake)。
 
 ## Nightly 下载
 
@@ -43,22 +55,24 @@ soluna main.game
 
 | 动作 | 键盘 | 鼠标或触屏 |
 | --- | --- | --- |
-| 编辑昵称 | Enter 确认，Esc 取消 | 点击昵称，输入后点击别处保存 |
-| 展开或收起排名 | — | 点击排行榜 |
-| 进入在线房间 | O | 点击「在线游戏」 |
-| 开始单机 | 空格、Enter 或方向键、WASD | 点击「单机游戏」 |
-| 单机暂停或继续、死亡后重试 | 空格或 Enter | 点击右上角暂停或重试按钮 |
+| 编辑昵称 | Enter 确认，Esc 取消 | 点击游客资料中的昵称 |
+| 展开或收起排名 / 小地图 | — | 点击对应区域 |
+| 联机游戏 | Enter 进入乱斗，O 进入经典 | 点击「技能乱斗」或「经典模式」 |
+| 开始单机 | 空格或方向键、WASD | 点击「单机练习」 |
+| 单机暂停、继续或重试 | 空格或 Enter | 点击右上角暂停或重试按钮 |
 | 返回模式选择 | Esc 或 O | 点击右上角小房子 |
-| 转向 | 方向键或 WASD | 拖动底部居中的 360° 摇杆，或在地图上滑动 |
-| 单机重置、联机退出 | R | — |
+| 转向 | 方向键或 WASD | 拖动底部摇杆，或在地图上滑动 |
+| 联机加速 | 按住 Shift | 点闪电切换加速和减速 |
+| 施放主动技能 | 空格，再次按下可取消瞬移瞄准 | 点右下角技能，黑洞小蛇再点目标位置 |
+| 乱斗复活 | 阵亡时按 R | 点击复活按钮 |
+| 结算、再来一局 | 阵亡后按 Enter 结算，再按 Enter 重开 | 点击相应按钮 |
+| 单机重置、联机退出 | R，联机阵亡时除外 | — |
 
 ## 开发与部署
 
-先运行 `git submodule update --init --recursive`。根目录的 [make.lua](make.lua) 将 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto) 链接为 `snake_net`。联机版还需要打包[协议](shared/snake.sproto)、服务器地址和对应平台的扩展，详见[客户端构建](docs/online.md#客户端构建)。
-
-[Pages](.github/workflows/pages.yml) 和 [Nightly](.github/workflows/nightly.yml) 从仓库变量 `SNAKE_WS` 读取连接地址。联机使用 `wss://snake.hanxi.cc/ws/v2`，旧版需要更新。留空时只显示单机入口。[Skynet 服务](server/gateway.lua) 通过 [Docker Compose](compose.yaml) 部署，使用[现有 Cloudflare Tunnel](docs/online.md#复用现有-cloudflare-tunnel) 提供 WSS。
-
-蛇的[造型和配色](client/appearance.lua)由各端共用。[角色贴图脚本](tools/snake.cjs)生成的 PNG 已随仓库提供。修改矢量图案时，在装有 `@resvg/resvg-js` 2.6.2 的 Node.js 环境中运行 `node tools/snake.cjs` 即可重新生成。
+- [本地部署](docs/online.md#本地启动)使用单节点 [SkyExt](https://github.com/hanxi/skyext) 和 MongoDB。无需 Redis 或 etcd。现有 Cloudflare Tunnel 的启动方式见[部署指南](docs/online.md#复用现有-cloudflare-tunnel)。
+- 联机包需要打包[协议](shared/snake.sproto)、服务器地址和网络扩展。见[客户端构建](docs/online.md#客户端构建)。[Pages](.github/workflows/pages.yml) 和 [Nightly](.github/workflows/nightly.yml) 从仓库变量 `SNAKE_WS` 读取地址，留空时只打包单机入口。
+- 蛇的[造型和配色](client/appearance.lua)由各端共用。[蛇身](tools/snake.cjs)和[角色、蛇币及小地图](tools/roles.cjs)的 PNG 已随项目提供。重新生成时在安装了 `@resvg/resvg-js` 2.6.2 的 Node.js 环境中运行 `node tools/snake.cjs` 和 `node tools/roles.cjs`。
 
 ## 许可
 

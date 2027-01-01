@@ -2,7 +2,11 @@ set -euo pipefail
 out="$RUNNER_TEMP/dist"
 mkdir -p "$out"
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-for file in main.game main.lua game.lua shared/rules.lua; do
+files=(main.game main.lua game.lua shared/rules.lua shared/catalog.lua client/globe.lua art/globe.png)
+if [[ -n "$SNAKE_WS" ]]; then
+    files+=(endpoint.txt snake.spb client/online.lua client/account.lua client/lobby.lua client/hud.lua art/coin.png)
+fi
+for file in "${files[@]}"; do
     unzip -p "$APK" "$file" | cmp - "engine/test/android/sample/package/$file"
 done
 cp "$APK" "$out/soluna-snake-android.apk"

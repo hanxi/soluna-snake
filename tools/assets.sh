@@ -2,9 +2,9 @@
 set -euo pipefail
 dest=$1
 mkdir -p "$dest/shared" "$dest/client"
-cp client/{menu,appearance}.lua "$dest/client/"
+cp client/{menu,appearance,globe}.lua "$dest/client/"
 cp -r main.game main.lua game.lua art "$dest/"
-cp shared/{rules,nickname}.lua "$dest/shared/"
+cp shared/{rules,nickname,catalog}.lua "$dest/shared/"
 if [[ -n ${SNAKE_WS:-} ]]; then
     [[ "$SNAKE_WS" =~ ^wss?://[a-zA-Z0-9.:-]+/ws/v2$ ]] || exit 1
     proto=3rd/soluna-sproto/3rd/sproto
