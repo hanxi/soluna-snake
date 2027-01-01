@@ -1,5 +1,6 @@
 local skynet=require "skynet"
 local socket=require "skynet.socket"
+local socketdriver=require "skynet.socketdriver"
 local serialized=require("skynet.queue")()
 local ws=require "http.websocket"
 local crypto=require "crypto"
@@ -220,6 +221,9 @@ local function message(c,data,kind)
 end
 
 local function accept(fd,addr)
+    -- The WebSocket writer queues header and payload separately. Never
+    -- hold a small payload waiting for the peer to ACK its header.
+    socketdriver.nodelay(fd)
     local now=skynet.now()
     local c={fd=fd,id=uid(),last=now,window=now,count=0}
     connections[fd]=c

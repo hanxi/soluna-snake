@@ -1,6 +1,6 @@
 -- Keep a lobby connection during matches. Only the bearer credential lives
 -- on disk. A pending purchase keeps its original request ID across reconnects.
-local net=require "net"
+local routes=require "client.routes"
 local updateProfile=require "client.profile"
 
 return function(url,codec,ca,guest,save)
@@ -50,12 +50,16 @@ return function(url,codec,ca,guest,save)
     end
     local function connect()
         deadline=clock+8
-        socket=net.websocket{
+        socket=routes.connect({
             url=url,ca_pem=ca,max_message=65536,
-            on_open=function() send{account={action="login",guest=a.guest}} end,
+            on_open=function(_,selected)
+                a.route=selected or url
+                deadline=clock+8
+                send{account={action="login",guest=a.guest}}
+            end,
             on_message=incoming,
             on_close=disconnect,
-        }
+        },codec)
         if not socket then disconnect() end
     end
     function a.update(dt)

@@ -56,6 +56,8 @@ local function login(guest)
 end
 
 function M.request(id,q)
+    -- Echo the request ID through the gateway without creating an account.
+    if q.action=="probe" and not id then return {} end
     if q.action=="login" and not id then return login(q.guest) end
     if not id then return nil,"EXPIRED" end
     if q.action=="leaders" then

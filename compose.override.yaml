@@ -1,0 +1,5 @@
+# Host reverse proxy for https://game.home.hanxi.cc:3443
+services:
+  game:
+    ports:
+      - "0.0.0.0:2089:8080"

@@ -17,7 +17,7 @@ export LUA_CPATH="$runtime/?.so;$net/luaclib/?.so;;"
 cc -fPIC -shared -O2 -I"$net/3rd/lua" 3rd/soluna-net/3rd/lsocket/lsocket.c -o "$runtime/lsocket.so"
 cc -fPIC -shared -O2 -I"$net/3rd/lua" 3rd/soluna-sproto/3rd/sproto/{sproto,lsproto}.c -o "$runtime/sproto.so"
 lua="$sky/bin/lua"
-for test in test.lua tests/{world,foraging,ranking,menu,appearance,steering,network,hud,interest,combat,account_client}.lua 3rd/soluna-net/test.lua; do
+for test in test.lua tests/{world,foraging,ranking,menu,appearance,steering,network,routes,hud,interest,combat,account_client}.lua 3rd/soluna-net/test.lua; do
     "$lua" "$test"
 done
 
@@ -57,6 +57,7 @@ check_http() {
     [[ $status == "$expected" ]] || { echo "$path returned HTTP $status, expected $expected" >&2; exit 1; }
 }
 check_http 404 / "$WEB_ORIGIN"
+check_http 404 /ws/v1 "$WEB_ORIGIN"
 check_http 403 /ws/v2 http://other.invalid
 check_http 426 /ws/v2 "$WEB_ORIGIN"
 echo 'gateway path, origin and WebSocket upgrade checks passed'

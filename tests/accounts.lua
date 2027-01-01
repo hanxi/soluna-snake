@@ -42,7 +42,11 @@ local function login(guest)
     local r=take(c,"account")
     return c,r
 end
-local lobby,a=login()
+local lobby=connect{account={action="probe",request="1"}}
+local probe=take(lobby,"account")
+assert(probe.action=="probe" and probe.request=="1" and not probe.error and not probe.guest and not probe.profile)
+send(lobby,{account={action="login"}})
+local a=take(lobby,"account")
 assert(not a.error,a.error)
 local guest,id=a.guest,a.profile.id
 assert(#guest==43 and #a.roles==11 and #a.packs==8 and a.bonus==100 and a.profile.coins==100)

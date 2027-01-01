@@ -574,3 +574,29 @@ send(invalid)
 g.update(.1)
 assert(not g.snapshotAge and not g.clockPhase)
 print("asymmetric first probe and unrelated clock fallback passed")
+
+-- 800 ms round trip plus one 50 ms snapshot. A new direction and a
+-- boost release must still go out while earlier inputs await confirmation.
+g=join("battle")
+local lastSent=#sent
+local count,maxGap,previous=0,0,0
+for i=1,80 do
+    local msg=packet(i*3,(i-1)*3)
+    msg.state.ack=math.max(0,i-17)
+    send(msg)
+    g.steer(1,i*.01)
+    if i==1 or i==14 then g.speed(i==1) end
+    g.update(.051)
+    for j=lastSent+1,#sent do
+        local input=sent[j].input
+        if input then
+            count=count+1
+            maxGap=math.max(maxGap,i-previous)
+            previous=i
+        end
+    end
+    lastSent=#sent
+    if i==14 then assert(sent[lastSent].input and not sent[lastSent].input.boost,"delayed boost release") end
+end
+assert(count==80 and maxGap==1)
+print("800 ms RTT steering and boost release passed")

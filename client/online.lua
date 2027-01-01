@@ -1,4 +1,5 @@
 local net=require "net"
+local routes=require "client.routes"
 local updateProfile=require "client.profile"
 local rules=require "shared.rules"
 local scene=require "client.scene"
@@ -147,11 +148,13 @@ return function(endpoint,codec,ca,name,opts)
     local g={score=0,best=0,state="connecting",time=0,age=0,accumulator=0,foodTypes=rules.foodTypes,
         mode=opts.mode,food={},snakes={},shots={},stats={},units=16,halfWidth=400,halfHeight=400,player=rules.snake(0,0,0,4),camera={x=0,y=0},pending={}}
     local conn,token,seq,clock,retry,last,attempts,dirty,nextInput,received
+    local route=opts.account and opts.account.route or endpoint
     local viewDirty,nextView=false,0
     clock,retry,attempts,nextInput=0,0,0,0
     local function lost(reason)
         if g.closed or g.result then return end
         if conn then conn:close() conn=nil end
+        route=routes.other(route) or route
         g.state,g.realign="connecting",true
         attempts=attempts+1
         if attempts>5 then g.error=reason or "timeout" end
@@ -164,9 +167,8 @@ return function(endpoint,codec,ca,name,opts)
         last,seq,g.pending,g.sentAngle=clock,0,{},nil
         sync.reset(g)
         g.ping=clock+(opts.mode and 0 or 15)
-        local err
-        conn,err=net.websocket{
-            url=endpoint,ca_pem=ca,max_message=1024*1024,
+        local ok,socket,err=pcall(net.websocket,{
+            url=route,ca_pem=ca,max_message=1024*1024,
             on_open=function()
                 g.send{join={version=2,resume=token,name=name,mode=opts.mode,role=opts.role,guest=opts.guest,
                     halfWidth=math.ceil(g.halfWidth),halfHeight=math.ceil(g.halfHeight)}}
@@ -178,11 +180,15 @@ return function(endpoint,codec,ca,name,opts)
                     last=clock
                     local w=msg.welcome
                     g.id,g.capacity=w.player,w.capacity
+                    g.routeLabel=routes.label(route)
+                    if opts.account then opts.account.route=route end
                     g.units,g.role=w.units or 16,w.role
                     g.width,g.height,token,g.room=w.width,w.height,w.resume,w.room
                     dirty=g.target~=nil
                 elseif msg.pong then
                     sync.pong(g,msg,clock)
+                    -- A coarse timer can report zero RTT. Retry calibration promptly.
+                    if not g.probe and not g.baseRTT then g.ping=clock+.25 end
                 elseif msg.state then
                     if apply(g,msg.state) then
                         sync.snapshot(g,msg.state,clock)
@@ -206,7 +212,9 @@ return function(endpoint,codec,ca,name,opts)
                 end
             end,
             on_close=function(_,_,reason) lost(reason) end,
-        }
+        })
+        if not ok then return lost("connect") end
+        conn=socket
         if not conn then lost(err) end
     end
     function g.update(dt)
@@ -253,8 +261,11 @@ return function(endpoint,codec,ca,name,opts)
             g.send{viewport={halfWidth=math.ceil(g.halfWidth),halfHeight=math.ceil(g.halfHeight)}}
             viewDirty,nextView=false,clock+.25
         end
-        -- Keep only the latest unsent direction if acknowledgements stall.
-        if g.state=="run" and dirty and g.target and clock>=nextInput and #g.pending<10 then
+        -- At 20 Hz a ten-input window blocks steering above 500 ms RTT.
+        -- Allow 1.6 seconds in flight while snapshots are arriving. During
+        -- a stall coalesce into the latest direction instead of building debt.
+        local window=g.age<predictionWindow and 32 or 10
+        if g.state=="run" and dirty and g.target and clock>=nextInput and #g.pending<window then
             local angle=math.floor(g.target*65536/tau+.5)%65536
             if angle~=g.sentAngle or (g.boost or false)~=(g.sentBoost or false) then
                 seq=seq+1

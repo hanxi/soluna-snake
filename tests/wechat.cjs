@@ -54,7 +54,7 @@ async function check() {
   const online=process.argv[3]==="online"
   const wasm=fs.readFileSync(path.join(root,"soluna.wasm"))
   const shared=["main.lua","game.lua","shared/rules.lua","client/menu.lua"]
-  if (online) shared.push("client/online.lua","client/lobby.lua","client/account.lua","client/hud.lua")
+  if (online) shared.push("client/online.lua","client/lobby.lua","client/account.lua","client/routes.lua","client/hud.lua")
   for (const file of shared) {
     assert.ok(wasm.includes(fs.readFileSync(path.resolve(__dirname,"..",file))),file+" differs from source")
   }
@@ -62,7 +62,7 @@ async function check() {
   if (online) {
     handlers.open()
     for (let i=0;i<8&&!sent;i++) tick()
-    assert.ok(sent,"expected a binary guest request")
+    assert.ok(sent,"expected a binary probe or login request")
   }
   assert.ok(sprites.has(online?"art/padIcon.png":"art/offline.png"))
   const tap=(x,y)=>{

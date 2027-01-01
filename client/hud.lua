@@ -152,7 +152,7 @@ local function network(g)
     row(2,"快照频率",m.rate and ("%.0f Hz"):format(m.rate) or "--")
     row(3,"最长收包间隔",milliseconds(m.maxGap))
     row(4,"最大位置偏差",m.maxError and ("%.1f px"):format(m.maxError) or "--")
-    row(5,"时钟校准",g.snapshotAge and "已校准" or "估算中")
+    row(5,g.routeLabel and g.routeLabel.." · 时钟" or "时钟校准",g.snapshotAge and "已校准" or "估算中")
 end
 
 function M.draw(g,a,lobby,panel)
