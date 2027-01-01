@@ -68,10 +68,16 @@
 
 Linux 需要 git、C 编译器、make、autoconf、curl。指定一个全新的临时构建目录，在根目录运行 `RUNNER_TEMP="$BUILD_DIR" bash tools/test-online.sh`。脚本下载固定版本依赖并在回环地址启动测试服，退出时停止进程。PORT 默认 18286。
 
-单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。昵称和排序测试用 `lua tests/ranking.lua`，菜单测试用 `lua tests/menu.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
+AI 转弯半径和跨边界寻食可用 `lua tests/foraging.lua` 验证。单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。昵称和排序测试用 `lua tests/ranking.lua`，菜单测试用 `lua tests/menu.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
 
 构建 Web 另需 Emscripten 4.0.17、Lua 5.4、LPeg 和 zip。设置 RUNNER_TEMP、GITHUB_SHA、SNAKE_WS 后执行 `bash .github/web.sh`，产物位于 RUNNER_TEMP/game。本地 HTTP 页面可连接 ws://127.0.0.1:8080/ws/v2，需将服务端 WEB_ORIGIN 设为页面的完整来源。HTTPS 页面使用 WSS。
 
+
+## 浏览器兼容模式
+
+微信内置浏览器直接加载[单线程版本](https://hanxi.cc/soluna-snake/?lite=1)。其他浏览器缺少 WebGPU、共享内存或无法建立跨域隔离时也会切换到此版本。可以用 ?lite=1 手动选择。需要 WebAssembly 和 Canvas 2D，联机还需要 WebSocket。无需开启 Service Worker。
+
+[兼容版构建脚本](../tools/lite.sh) 使用与 Soluna 相同版本的 Lua，把游戏脚本和贴图嵌入 lite.wasm。联机包同时链接 soluna-net 的浏览器桥和 sproto。两版共用昵称存储、游戏规则、房间和协议。兼容版使用系统字体。构建静态站点时请保留 player.js、lite.js、lite.wasm、LICENSE.lua 及原有文件。
 
 ## 客户端构建
 

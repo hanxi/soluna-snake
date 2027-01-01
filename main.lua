@@ -240,7 +240,7 @@ function cb.mouse_button(b,state)
     if state==1 then cb.touch_begin(mx,my) else cb.touch_end() end
 end
 
-local function draw(n,x,y,s)
+local draw=args.draw or function(n,x,y,s)
     batch:layer(s or 1,x,y)
     batch:add(sprites[n])
     batch:layer()

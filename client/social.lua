@@ -1,27 +1,11 @@
 local soluna=require "soluna"
 local app=require "soluna.app"
-local file=require "soluna.file"
-local font=require "soluna.font"
-local text=require "soluna.material.text"
+local label=require "client.label"
 local quad=require "soluna.material.quad"
 local nickname=require "shared.nickname"
 
-local family="Noto Sans SC"
-font.import(assert(file.load("client/fonts/NotoSansSC-Regular.ttf")))
-local id=assert(font.name(family))
-local fonts=font.cobj()
 local ink,orange,muted=0xff405777,0xffdf602b,0xff7486a2
 local M={}
-local blocks={}
-local function label(batch,value,x,y,w,h,size,color,align)
-    local key=size..":"..color..align
-    if not blocks[key] then
-        blocks[key]=text.block(fonts,id,size,color,align.."V")
-    end
-    local stream=blocks[key](tostring(value),w,h)
-    batch:add(stream,x,y)
-end
-
 local web=soluna.platform=="wasm"
 local function path()
     return web and "/nickname" or soluna.gamedir("PebbleSnake").."nickname"

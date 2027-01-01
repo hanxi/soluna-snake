@@ -5,8 +5,8 @@
 <meta name="theme-color" content="#e5eaf2">
 <title>Pebble · Soluna</title>
 <style>
-body{margin:0;display:grid;place-items:center;height:100dvh;background:#e5eaf2}
-main{position:relative;width:100vw;height:100dvh;overflow:hidden}
+body{margin:0;display:grid;place-items:center;height:100vh;height:100dvh;background:#e5eaf2}
+main{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden}
 canvas{display:block;width:100%!important;height:100%!important;touch-action:none;outline:none;
 }
 </style>
@@ -23,17 +23,32 @@ window.addEventListener("keydown", () => {
   if (audio?.devices?.some(d => d?.webaudio?.state === "suspended")) audio.unlock()
 }, true)
 async function start() {
-  if (!isSecureContext) throw Error("请通过 HTTPS 或 localhost 打开游戏")
-  if (!crossOriginIsolated) {
-    if (!navigator.serviceWorker || navigator.serviceWorker.controller)
-      throw Error("请允许 Service Worker 并刷新页面")
-    await navigator.serviceWorker.register("./isolate.js")
-    await navigator.serviceWorker.ready
-    location.reload()
-    return
+  if (!window.WebAssembly) throw Error("当前浏览器缺少 WebAssembly，请在系统浏览器中打开")
+  const version=location.search
+  async function lite() {
+    status.textContent="正在加载兼容版…"
+    const {play}=await import("./player.js"+version)
+    return play(canvas,status,version)
   }
-  if (!navigator.gpu || !await navigator.gpu.requestAdapter())
-    throw Error("当前设备无法使用 WebGPU，请检查浏览器硬件加速设置")
+  if (/MicroMessenger/i.test(navigator.userAgent) || !navigator.gpu ||
+      new URLSearchParams(location.search).has("lite")) return lite()
+  try {
+    if (!await navigator.gpu.requestAdapter()) return lite()
+    if (!window.crossOriginIsolated) {
+      const sw=navigator.serviceWorker
+      if (!sw || sw.controller || sessionStorage.getItem("pebble.isolating")) return lite()
+      const ready=async()=>{
+        await sw.register("./isolate.js")
+        await sw.ready
+      }
+      await Promise.race([ready(),new Promise((_,reject)=>setTimeout(reject,4000))])
+      sessionStorage.setItem("pebble.isolating","1")
+      location.reload()
+      return
+    }
+    sessionStorage.removeItem("pebble.isolating")
+    if (typeof SharedArrayBuffer==="undefined") return lite()
+  } catch { return lite() }
   const {default:createApp} = await import("./soluna.js")
   const files = await Promise.all(["main.zip","asset.zip"].map(async name => {
     const response = await fetch(name === "main.zip" ? name + location.search : name, {cache:"no-cache"})

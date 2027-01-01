@@ -92,14 +92,9 @@ end
 
 local function think(s)
     local h=s.body[1]
-    local target,best=g.player.body[1],math.huge
-    if distance(h,target)<650^2 then
-        for _,f in ipairs(g.food) do
-            local d=distance(h,f)/g.foodTypes[f.tier].scale
-            if d<best then target,best=f,d end
-        end
-    end
-    local angle=math.atan(target.y-h.y,target.x-h.x)
+    local target=g.player.body[1]
+    local angle=distance(h,target)<650^2 and rules.forage(s,g.food)
+        or math.atan(target.y-h.y,target.x-h.x)
     local ahead={x=h.x+60*s.dx,y=h.y+60*s.dy}
     for _,other in ipairs(g.snakes) do
         if other~=s then

@@ -16,11 +16,42 @@ g.foodTypes={
     {scale=1.70,points=40},
 }
 
+local function turnLimit(s)
+    return .075+.075/(1+#s.body/180)
+end
+
+-- At full lock the head traces a polygon with four-pixel sides. A fruit
+-- deep inside that turn cannot be reached by continuing to steer at it.
+function g.forage(s,food,wrap)
+    local h=s.body[1]
+    local radius=2/math.sin(turnLimit(s)/2)
+    local best,angle=math.huge,nil
+    for _,f in ipairs(food) do
+        local x,y=f.x-h.x,f.y-h.y
+        if wrap then x,y=wrap(x),wrap(y) end
+        local d=x*x+y*y
+        local kind=g.foodTypes[f.tier]
+        -- Steering penalties are nonnegative, so distant fruit cannot win.
+        if d>=best*kind.scale then goto continue end
+        local ahead=x*s.dx+y*s.dy
+        local side=math.abs(x*s.dy-y*s.dx)
+        local reach=19+13*kind.scale
+        -- Leave space to approach a missed bite from a different angle.
+        local inner=math.max(0,radius-reach+6)
+        if (ahead+2)^2+(side-radius)^2>=inner^2 and (ahead>=0 or d>(2*radius)^2) then
+            local cost=(d+math.max(0,-ahead)*radius*4+side*radius)/kind.scale
+            if cost<best then best,angle=cost,math.atan(y,x) end
+        end
+        ::continue::
+    end
+    return angle or math.atan(s.dy,s.dx)
+end
+
 local function turn(s,human)
     if not s.target then return end
     local a=math.atan(s.dy,s.dx)
     local delta=(s.target-a+math.pi)%(2*math.pi)-math.pi
-    local limit=human and .15 or .075+.075/(1+#s.body/180)
+    local limit=human and .15 or turnLimit(s)
     a=a+math.max(-limit,math.min(limit,delta))
     s.dx,s.dy=math.cos(a),math.sin(a)
 end

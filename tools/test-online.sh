@@ -14,6 +14,7 @@ cc -fPIC -shared -O2 -I"$SKYNET/3rd/lua" 3rd/soluna-sproto/3rd/sproto/{sproto,ls
 lua="$SKYNET/3rd/lua/lua"
 "$lua" test.lua
 "$lua" tests/world.lua
+"$lua" tests/foraging.lua
 "$lua" tests/ranking.lua
 "$lua" tests/menu.lua
 "$lua" tests/steering.lua

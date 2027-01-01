@@ -67,14 +67,7 @@ function World:step()
         end
         for _,s in ipairs(self.snakes) do
             if not s.player then
-                local h,best=s.body[1],math.huge
-                for _,f in ipairs(self.food) do
-                    local d=distance(h,f)
-                    if d<best then
-                        best=d
-                        s.target=math.atan(delta(f.y-h.y),delta(f.x-h.x))
-                    end
-                end
+                s.target=rules.forage(s,self.food,delta)
             end
         end
     end

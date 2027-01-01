@@ -23,7 +23,6 @@ jobs:
         with:
           submodules: recursive
       - uses: mymindstorm/setup-emsdk@v14
-        if: vars.SNAKE_WS != ''
         with:
           version: 4.0.17
       - name: Install schema compiler dependencies
