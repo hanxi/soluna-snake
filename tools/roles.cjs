@@ -55,6 +55,11 @@ sprite("mole",64,pair(i=>circle(i*18,-14,8,"#f3ad99","#674235",4))+
     line("M"+(i*14)+" 6 l12 -4 M"+(i*14)+" 10 l12 3","#503444",2))+
   path("M-5 12 H5 V20 H-5Z","white","#503444",1.5)+line("M0 12 V20","#503444",1)+
   circle(0,5,8,"#ff8194","#843e54",2)+circle(-2,2,2,"white"))
+symbols.push(path("M0 -23 L21 -15 Q22 12 0 24 Q-22 12 -21 -15Z",gold,"#a8611a",2)+
+  path("M0 -17 L16 -11 Q16 8 0 18 Q-16 8 -16 -11Z",violet)+
+  line("M0 0 C-15 -20 -15 17 0 0 C15 -20 15 17 0 0Z","white",3))
+const jet=path("M0 -24 Q5 -24 6 -7 L23 5 V11 L5 6 L4 14 L10 19 V23 L0 20 L-10 23 V19 L-4 14 L-5 6 L-23 11 V5 L-6 -7 Q-5 -24 0 -24Z",ice,"#25559b",2)+path("M-3 -8 Q0 -17 3 -8 V-4 H-3Z",steel)+line("M0 11 V19","#ff703e",3)
+symbols.push(jet)
 symbols.forEach((body,i)=>sprite("power"+(i+1),56,body))
 // Hats sit above the menu face. In a match the face looks to the right.
 const hats=[
@@ -67,6 +72,9 @@ const hats=[
 ]
 hats.push(path("M-19 0 Q-13 -20 10 -29 L14 -19 L8 -21 L19 0Z",violet,"#543099",2)+line("M-23 1 Q0 -5 23 1","#543099",6)+line("M-15 -5 H15","#96ed46",4)+group("translate(2 -14) scale(.6)",star))
 hats.push(group("translate(0 -5)",straw))
+hats.push(path("M-19 1 L-24 -20 L-10 -11 L0 -26 L10 -11 L24 -20 L19 1 Q0 -4 -19 1Z",gold,"#a8611a",2)+
+  circle(0,-11,5,violet,"white",1.5)+pair(i=>circle(i*24,-20,3,gold,"#a8611a",1)))
+hats.push(group("translate(0 -6) scale(.92)",jet))
 hats.forEach((body,i)=>sprite("hat"+(i+2),64,body))
 sprite("bubble",56,circle(0,0,24,"url(#glass)","#8ed8e7",1.8)+line("M-18 -7 Q-14 -18 -4 -19","white",2.7))
 sprite("frost",70,circle(0,0,29,"#b1f5ff88","white",2)+group("translate(16 -20) scale(.72)",snow))

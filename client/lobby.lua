@@ -13,6 +13,8 @@ local errors={EXPIRED="本机凭据已失效",BAD_NAME="昵称限 1 到 12 个�
 local function detail(r)
     if r.duration then return "开局自动生效  ·  "..(r.duration//60).." 分钟" end
     if r.id==9 then return "每局 5 次  ·  每次持续 20 秒" end
+    if r.uses==-1 then return "无限次  ·  开启后持续至死亡" end
+    if r.id==11 then return "每局一次  ·  起飞后按轰炸" end
     if r.uses==1 then return "初始 1 次" end
     if r.uses then return "初始 "..r.uses.." 次  ·  冷却 "..r.cooldown.." 秒" end
     return "初始角色  ·  永久拥有"
@@ -220,8 +222,9 @@ return function(account)
         for i,id in ipairs(ids) do
             local x=(i-(#ids+1)/2)*spacing
             ui.target("role"..id,x,-132,spacing,84)
-            box(x,-132,78,78,selected==id and ui.hot or ui.line,39)
-            box(x,-132,70,70,a.owned(id) and ui.white or ui.blue,35)
+            local size=math.min(78,spacing-2)
+            box(x,-132,size,size,selected==id and ui.hot or ui.line,size/2)
+            box(x,-132,size-8,size-8,a.owned(id) and ui.white or ui.blue,(size-8)/2)
             ui.draw("power"..id,x,-132,.35)
         end
         local r=a.roles[selected]

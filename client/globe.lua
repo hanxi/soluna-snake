@@ -49,4 +49,37 @@ function M.draw(batch,draw,g,w,h)
     batch:layer()
     batch:layer()
 end
+function M.flight(ui,g,elapsed)
+    local w,h=ui.w,ui.h
+    local x,y=w/2,h/2
+    local r=math.min(w*.36,h*.32)
+    ui.box(x,y,w,h,0xff0c1b39,0)
+    for i=1,85 do
+        ui.draw("spark",(i*317.6)%w,(i*i*47.1)%h,.025+.018*(1+math.sin(ui.time*2+i)))
+    end
+    if elapsed then
+        local t=elapsed/.85
+        if t<.38 then ui.draw("globe",x,y,r/200*(1+t)) end
+        for i=1,32 do
+            local angle=i*2.4
+            local d=r*(.4+i%7*.25)*math.sqrt(t)
+            ui.draw("nova",x+d*math.cos(angle),y+d*math.sin(angle),r/240*(1-t))
+        end
+        ui.text("全球轰炸",x,y,400,40,ui.white)
+        return
+    end
+    ui.draw("globe",x,y,r/200)
+    local data=g.stats.orbit
+    local size=g.width
+    for i=1,#data,4 do
+        local u,v=string.unpack(">I2I2",data,i)
+        local dx=(u/g.units-g.camera.x+size/2)%size-size/2
+        local dy=(v/g.units-g.camera.y+size/2)%size-size/2
+        local k=1.75*r/size
+        ui.draw("enemy",x+k*dx*math.sqrt(1-2*(dy/size)^2),y+k*dy*math.sqrt(1-2*(dx/size)^2),.38)
+    end
+    ui.draw("power11",x,y,.43)
+    ui.text("飞行模式",x,y-r-48,w*.6,34,ui.white)
+    ui.text("按轰炸键引爆地球",x,y+r+42,w*.52,23,ui.white)
+end
 return M

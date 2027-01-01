@@ -50,7 +50,7 @@ function M.query(world,grid,viewer)
             if list then
                 for _,o in ipairs(list) do
                     if o.body then
-                        if not o.ghost or o==viewer.snake then visible[o.id]=true end
+                        if (not o.ghost and not o.flying) or o==viewer.snake then visible[o.id]=true end
                     elseif o.tier then food[#food+1]=o
                     else shots[#shots+1]=o end
                 end

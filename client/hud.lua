@@ -4,7 +4,7 @@ local globe=require "client.globe"
 local catalog=require "shared.catalog"
 local text,button=ui.text,ui.button
 local M={}
-local causes={mole="被地鼠撞击",pea="被豌豆击中",fire="被火球击中",bomb="进入炸弹爆炸范围",crash="撞上了蛇身"}
+local causes={airstrike="遭到全球轰炸",duel="无敌相撞，双方阵亡",mole="被地鼠撞击",pea="被豌豆击中",fire="被火球击中",bomb="进入炸弹爆炸范围",crash="撞上了蛇身"}
 local modes={classic="经典模式",battle="技能乱斗",trial="角色试用"}
 local function duration(seconds)
     return ("%02d:%02d"):format(seconds//60,seconds%60)
@@ -95,6 +95,10 @@ local function skill(g,x,y)
     local label=r.skill
     if not enabled and (r.uses or r.duration) then
         label=label.."  禁用"
+    elseif r.uses==-1 then
+        label=label..((g.player.passive or 0)>0 and "  已开启" or "  无限次")
+    elseif s.orbit then
+        label="轰炸模式"
     elseif active then
         label=label..(g.aim and "  取消" or "  ×"..s.uses)
     elseif r.duration then
@@ -137,13 +141,20 @@ function M.draw(g,a,lobby,panel)
         if lobby.page=="pay" then lobby.checkout() end
         return
     end
+    local elapsed=g.explosionAt and g.presentationTime-g.explosionAt
+    if g.stats.orbit or (elapsed and elapsed<.85) then
+        globe.flight(ui,g,elapsed)
+        ui.icon("home","home",w-72,69,84)
+        if g.stats.orbit then skill(g,w-112,h-125) end
+        return
+    end
     ui.plate(172,65,290,80,0xf5f5faff,36)
     ui.draw("power"..g.role,73,65,.34)
     text(g.score.." 分",202,49,194,27,ui.ink)
     text("最长 "..g.stats.peak.." 节   击杀 "..g.stats.kills,207,84,208,19,ui.teal)
     ui.icon("home","home",w-72,69,84)
     local syncing=g.tick and g.age>=.6
-    if not syncing and g.role~=9 and (g.mode=="battle" or g.mode=="trial") then
+    if not syncing and g.role~=9 and g.role~=10 and g.role~=11 and (g.mode=="battle" or g.mode=="trial") then
         local compact=w<940
         local x,y=w/2,compact and 125 or 65
         local level,total=g.stats.level or 0,catalog.skillLevels

@@ -465,7 +465,7 @@ local function snake(s,h,id,t)
             return
         end
         appearance.face(batch,draw,p,s,time,id,choosing)
-        if (s.shield or 0)>0 then draw("aura",p.x,p.y,.34) end
+        if (s.shield or 0)>0 or (s.role==10 and (s.passive or 0)>0) then draw("aura",p.x,p.y,.34) end
         if (s.frozen or 0)>0 then draw("frost",p.x,p.y,.35) end
     end
     if not mole then appearance.accessories(draw,samples,count,s.role,step,choosing) end

@@ -58,7 +58,7 @@ end
 local function advance(g,dt)
     local p=g.player
     if g.dead or not p.id then return end
-    if p.frozen>0 then g.camera=p.body[1] return end
+    if p.frozen>0 or (g.stats and g.stats.orbit) then g.camera=p.body[1] return end
     -- Coast through late packets, but stop predicting during a disconnect.
     g.accumulator=g.accumulator+math.min(dt,math.max(0,.6-g.age))
     while g.accumulator>=1/60 do
@@ -113,6 +113,10 @@ local function apply(g,state)
     end
     scene.snapshot(g,state)
     g.life,g.tick=state.life,state.tick
+    if g.stats.orbit and state.uses==0 and not state.dead then
+        g.explosionAt=g.presentationTime or 0
+        g.event="burst"
+    end
     g.stats=state
     g.state=state.dead and "over" or "run"
     if state.dead and not g.dead then g.event="burst"
@@ -258,7 +262,7 @@ return function(endpoint,codec,ca,name,opts)
     function g.cast(x,y)
         if g.state~="run" or not g.life then return end
         if g.player.frozen>0 then g.notice="FROZEN" return end
-        if (g.stats.uses or 0)<=0 then g.notice="EMPTY" return end
+        if (g.stats.uses or 0)==0 then g.notice="EMPTY" return end
         if (g.stats.cooldown or 0)>0 then g.notice="COOLDOWN" return end
         if g.role==3 then
             if not x then g.aim=not g.aim return end

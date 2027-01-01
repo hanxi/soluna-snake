@@ -75,7 +75,7 @@ end
 local function crashed(s,snakes,distance)
     local h=s.body[1]
     for _,other in ipairs(snakes) do
-        if other~=s and not other.passable then
+        if other~=s and not other.passable and (not s.invincible or other.invincible) then
             -- Adjacent samples are four pixels apart. Skip only points
             -- that cannot reach even the widest part of the body.
             local i=1

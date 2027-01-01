@@ -17,10 +17,15 @@ local roles={
         tip="向前发射豌豆，最多分裂成 128 颗，每颗秒杀一条蛇。"},
     {name="吸管小蛇",kind="攻击",skill="地鼠变身",uses=5,cooldown=20,
         tip="吸走最多500颗葡萄，变身地鼠，撞击敌人且免疫攻击。"},
+    -- Negative uses indicate unlimited casts.
+    {name="无敌小蛇",kind="防御",skill="无敌",uses=-1,cooldown=0,price=1000000,
+        tip="开启后免疫碰撞和技能。两条开了无敌的小蛇相撞，双方死亡。"},
+    {name="飞行小蛇",kind="攻击",skill="飞行",uses=1,cooldown=0,price=100000,
+        tip="起飞后再按轰炸，炸毁地球并降落。除自己和无敌状态外全场阵亡。"},
 }
 for i,r in ipairs(roles) do
     r.id=i
-    r.price=20000
+    r.price=r.price or 20000
 end
 local packs={}
 for i,yuan in ipairs{1,5,10,15,25,50,60,100} do

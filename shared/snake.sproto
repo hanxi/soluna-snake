@@ -163,6 +163,7 @@
     duration 21 : integer
     role 22 : integer
     level 23 : integer
+    orbit 24 : binary
 }
 .Summary {
     mode 0 : string

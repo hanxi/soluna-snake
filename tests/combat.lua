@@ -96,7 +96,7 @@ end
 combat.kill(w,a,b,"crash")
 w:step()
 assert(not w:canRevive(11,a.id))
-for _,role in ipairs(require("shared.catalog").roles) do assert(role.price==20000) end
+for _,role in ipairs(require("shared.catalog").roles) do assert(role.price==(role.id==10 and 1000000 or role.id==11 and 100000 or 20000)) end
 w,a,b,cast=setup(8)
 place(b,3000,3000)
 assert(not cast() and cast()=="EMPTY" and #w.shots==1)
@@ -127,9 +127,9 @@ for role,cfg in ipairs(catalog.roles) do
     end
     eat(1,3)
     assert(s.skill.level==0)
-    if role==9 then
+    if role==9 or role==10 or role==11 then
         eat(5,4)
-        assert(s.skill.level==0 and s.skill.uses==5)
+        assert(s.skill.level==0 and s.skill.uses==cfg.uses)
         goto continue
     end
     eat(4,4)
@@ -179,4 +179,49 @@ place(a,500,500)
 place(b,600,500)
 w:step()
 assert(not a.mole and a.cause=="crash")
+for _,enemy in ipairs{4,5,6,8,9} do
+    w,a,b,cast=setup(enemy,10)
+    for i=1,20 do assert(not w:cast(22,{life=b.id})) end
+    assert(b.invincible and b.skill.uses==-1)
+    w.time=1000000
+    if enemy==5 then place(b,220,500) end
+    assert(not cast())
+    if enemy==5 then
+        for i=1,90 do place(b,220,500) w:step() end
+    else
+        step(w,25)
+    end
+    assert(b.invincible and not b.cause and not b.frozen)
+end
+
+-- Only the first head touches the other snake's body.
+w,a,b,cast=setup(10,10)
+place(a,500,500)
+place(b,600,500)
+assert(not cast())
+w:step()
+assert(not a.cause and not b.cause)
+assert(not w:cast(22,{life=b.id}))
+w:step()
+assert(a.cause=="duel" and b.cause=="duel")
+assert(w.players[11].kills==1 and w.players[22].kills==1)
+assert(not w:spawn(11,nil,true).invincible)
+w,a,b,cast=setup(11,4)
+place(b,4000,4000)
+local invisible=w:spawn(33,7)
+local survivor=w:spawn(44,10)
+assert(not w:cast(44,{life=survivor.id}))
+assert(not cast() and a.flying and a.passable)
+local flight=w:snapshot(nil,w.players[11])
+assert(#flight.orbit==8 and a.skill.uses==1)
+assert(not w:snapshot(nil,w.players[22]).orbit)
+assert(not cast() and not a.flying and cast()=="EMPTY")
+assert(w:cast(22,{life=b.id})=="LIFE")
+w:step()
+assert(b.cause=="airstrike" and invisible.cause=="airstrike")
+assert(not survivor.cause and not a.cause and w.players[11].kills==2)
+assert(not w:snapshot(nil,w.players[11]).orbit)
+combat.kill(w,a,survivor,"crash")
+w:step()
+assert(w:spawn(11,nil,true).skill.uses==0)
 print("Combat skills, timers, protection, charges and revival limits passed")

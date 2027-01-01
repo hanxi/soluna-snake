@@ -14,7 +14,7 @@ end
 
 function M.berry(s,now)
     local skill=s.skill
-    if not skill or s.role==9 then return end
+    if not skill or s.role==9 or s.role==10 or s.role==11 then return end
     skill.level=skill.level+1
     if skill.level<catalog.skillLevels then return end
     skill.level=0
@@ -36,7 +36,7 @@ function M.status(s,now)
     s.armored=active and s.role==2
     s.protected=(s.shield or 0)>now
     s.frozen=(s.thaw or 0)>now
-    s.passable=s.ghost or s.protected
+    s.passable=s.flying or s.ghost or s.protected
 end
 
 local function move(w,p,x,y)
@@ -94,11 +94,29 @@ end
 
 function M.cast(w,s,target,view)
     local skill=s and s.skill
-    if not skill or skill.uses<=0 then return "EMPTY" end
+    if not skill or skill.uses==0 then return "EMPTY" end
     if s.frozen then return "FROZEN" end
     if s.protected then return "SHIELD" end
     if skill.ready>w.time then return "COOLDOWN" end
-    if s.role==9 then
+    if s.role==11 then
+        if not s.flying then
+            s.flying=true
+            M.status(s,w.time)
+            return
+        end
+        s.flying=false
+        skill.uses=0
+        for _,other in ipairs(w.snakes) do
+            if other~=s then M.kill(w,other,s,"airstrike") end
+        end
+        w.shots={}
+        s.shield=w.time+60
+        M.status(s,w.time)
+        return
+    elseif s.role==10 then
+        s.invincible=true
+        return
+    elseif s.role==9 then
         absorbGrapes(w,s)
         skill.ends=w.time+catalog.roles[s.role].cooldown*60
         M.status(s,w.time)
@@ -115,7 +133,7 @@ end
 
 -- AI uses the same validation, charges and cooldowns as a human.
 function M.bot(w,s)
-    if not s.skill or s.skill.uses==0 or s.skill.ready>w.time or math.random(4)~=1 then return end
+    if s.invincible or not s.skill or s.skill.uses==0 or s.skill.ready>w.time or math.random(4)~=1 then return end
     local h=s.body[1]
     for _,other in ipairs(w.snakes) do
         if other~=s and not other.passable then
@@ -141,7 +159,7 @@ local function hits(w,shot,s,radius)
 end
 
 function M.kill(w,s,killer,cause)
-    if s.cause then return end
+    if s.cause or (s.invincible and cause~="duel") then return end
     s.cause=cause
     s.killer=killer and killer.role
     local p=killer and killer.player and w.players[killer.player]
@@ -170,7 +188,7 @@ function M.step(w)
         if not bomb or remove then
             for _,s in ipairs(w.snakes) do
                 if s~=b.owner and (not b.owner.player or s.player~=b.owner.player)
-                    and not s.passable and not s.mole and not s.cause and hits(w,b,s,bomb and catalog.bombRadius+19 or 31) then
+                    and not s.passable and not s.mole and not s.invincible and not s.cause and hits(w,b,s,bomb and catalog.bombRadius+19 or 31) then
                     if b.kind==6 then
                         if (s.immune or 0)<=w.time then
                             s.thaw=w.time+catalog.freeze*60

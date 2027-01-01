@@ -33,7 +33,8 @@ function World:spawn(player,role,revive)
     end
     assert(#self.snakes<self.limit)
     if not role then
-        role=not player and self.mode=="battle" and math.random(1,#catalog.roles) or 1
+        -- Reserve the global airstrike for human players.
+        role=not player and self.mode=="battle" and math.random(1,#catalog.roles-1) or 1
     end
     local p=revive and self.players[player] or fresh_player(self.time,role)
     local size=self.size
@@ -84,7 +85,7 @@ end
 
 function World:cast(id,request)
     local p=self.players[id]
-    if not p or not p.snake or request.life~=p.life then return "LIFE" end
+    if not p or not p.snake or p.snake.cause or request.life~=p.life then return "LIFE" end
     return combat.cast(self,p.snake,request,p.view)
 end
 
@@ -103,7 +104,7 @@ local reach=rules.maxReach
 local function nearby(world)
     local grid={}
     for _,s in ipairs(world.snakes) do
-        if not s.cause and not s.frozen then
+        if not s.cause and not s.frozen and not s.flying then
             local h=s.body[1]
             for y=(h.y-reach)//100,(h.y+reach)//100 do
                 for x=(h.x-reach)//100,(h.x+reach)//100 do
@@ -125,7 +126,7 @@ function World:feed(x,y,tier,expires)
 end
 
 local function move(w,s)
-    if s.frozen then return end
+    if s.frozen or s.flying or s.cause then return end
     rules.turn(s,s.player~=nil)
     for _=1,s.boost and 2 or 1 do
         local h=s.body[1]
@@ -156,10 +157,13 @@ function World:step()
     end
     combat.step(self)
     for _,s in ipairs(self.snakes) do
-        if not s.protected and not s.armored and not s.frozen and not s.cause then
+        if not s.flying and not s.protected and not s.armored and not s.frozen and not s.cause then
             local hit,other=rules.crashed(s,self.snakes,self.distance)
             if hit then
-                if s.mole then
+                if s.invincible then
+                    combat.kill(self,s,other,"duel")
+                    combat.kill(self,other,s,"duel")
+                elseif s.mole then
                     if not other.mole then combat.kill(self,other,s,"mole") end
                 else
                     combat.kill(self,s,other,"crash")
@@ -224,6 +228,17 @@ function World:snapshot(old,viewer,grid)
     local function left(deadline) return deadline and math.max(0,deadline-self.time) or 0 end
     local now={tick=self.time,snakes={},food={}}
     local msg={tick=self.time,base=old and old.tick,snakes={},removed={},food={},eaten={},shots={}}
+    -- Send only head positions outside the pilot's normal view.
+    if viewer and viewer.snake and viewer.snake.flying then
+        local markers={}
+        for _,s in ipairs(self.snakes) do
+            if s~=viewer.snake and not s.ghost then
+                local h=s.body[1]
+                markers[#markers+1]=string.pack(">I2I2",quant(h.x),quant(h.y))
+            end
+        end
+        msg.orbit=table.concat(markers)
+    end
     for _,s in ipairs(self.snakes) do
         if not visible or visible[s.id] then
             now.snakes[s.id]={moved=s.moved,jump=s.jump}
@@ -238,7 +253,7 @@ function World:snapshot(old,viewer,grid)
             msg.snakes[#msg.snakes+1]={id=s.id,bot=not s.player,score=s.score,length2=s.length*2,
                 angle=math.floor(math.atan(s.dy,s.dx)*32768/math.pi+.5)%65536,
                 role=s.role,boost=s.boost or false,jump=s.jump,frozen=left(s.thaw),shield=left(s.shield),
-                passive=s.skill and left(s.skill.ends),immune=left(s.immune),
+                passive=s.invincible and 1 or s.skill and left(s.skill.ends),immune=left(s.immune),
                 fresh=fresh,points=table.concat(points)}
         end
     end

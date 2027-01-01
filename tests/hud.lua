@@ -22,7 +22,9 @@ check("battle",1,"自由成长")
 check("battle",2,"横冲直撞  180 秒")
 check("trial",4,"烈焰火球  ×5",true)
 check("classic",4,"烈焰火球  禁用")
+check("battle",10,"无敌  已开启",true)
 g.player.passive=0
+check("trial",10,"无敌  无限次",true)
 check("battle",7,"幻影隐身  已结束")
 g.stats.uses=1
 check("battle",8,"豌豆分裂  ×1",true)
