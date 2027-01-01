@@ -135,7 +135,8 @@ return function(account)
             local mode=action=="rankClassic" and "classic" or "battle"
             if request("leaders",mode) then L.mode,L.page=mode,"leaders" end
         elseif action=="battle" or action=="classic" or action=="trial" then
-            if a.pending then L.toast("正在保存，请稍候") return end
+            -- The leaderboard reply cannot change the profile used for matchmaking.
+            if a.pending and a.pending.action~="leaders" then L.toast("正在保存，请稍候") return end
             return action,action=="trial" and selected or a.profile.equipped
         elseif action:match("^role%d+$") then selected=tonumber(action:sub(5))
         elseif action:match("^pack%d+$") then request("recharge",tonumber(action:sub(5))) end
@@ -266,7 +267,8 @@ return function(account)
         button("rankBattle","技能乱斗",-144,-212,272,64,L.mode=="battle" and ui.aqua or ui.blue)
         button("rankClassic","经典模式",144,-212,272,64,L.mode=="classic" and ui.aqua or ui.blue)
         local rows=a.board==L.mode and a.leaders
-        if not rows or a.pending then text("加载中…",0,25,510,27,ui.muted)
+        if a.pending then text("加载中…",0,25,510,27,ui.muted)
+        elseif not rows then text("未能加载，请点击上方模式重试",0,25,612,27,ui.muted)
         elseif #rows==0 then text("完成一局，争当榜首",0,25,570,30,ui.muted)
         else
             for i,row in ipairs(rows) do

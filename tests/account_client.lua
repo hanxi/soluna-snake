@@ -59,3 +59,17 @@ events[1]={action="login",profile=first}
 retry.update(1)
 assert(outgoing[#outgoing].account.guest==token and retry.ready and writes==2)
 print("local credential only, order retry, duplicate press and explicit guest reset passed")
+
+-- Leaving the leaderboard before its response arrives must not eat the
+-- first tap on a play button. Pending purchases still guard matchmaking.
+package.loaded["client.ui"]={}
+package.loaded["client.social"]={finish=function() end}
+local lobby=require("client.lobby")(retry)
+lobby.act("leaders")
+lobby.act("back")
+assert(retry.pending.action=="leaders" and lobby.act("battle")=="battle")
+events[1]={action="leaders",mode="battle",leaders={}}
+retry.update(.01)
+assert(retry.request("recharge",103))
+assert(not lobby.act("classic"))
+print("matchmaking while the leaderboard is loading and purchase guard passed")
