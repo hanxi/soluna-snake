@@ -171,7 +171,7 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
         board.hidden=false
         board.width=width
         board.height=height
-        Object.assign(board.style,{left:x*cssW/viewW+"px",top:y*cssH/viewH+"px",
+        Object.assign(board.style,{left:canvas.offsetLeft+x*cssW/viewW+"px",top:canvas.offsetTop+y*cssH/viewH+"px",
           width:w*cssW/viewW+"px",height:h*cssH/viewH+"px"})
         board.getContext("2d").setTransform(width/w,0,0,height/h,-x*width/w,-y*height/h)
       } else if (boardTick===tick) return false
@@ -183,13 +183,22 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     label(text,x,y,w,h,size,color,align) {
       const ctx=pen
       ctx.fillStyle="#"+((color<<8|color>>>24)>>>0).toString(16).padStart(8,"0")
-      if (size<0 && ctx.roundRect) {
+      if (size<0) {
+        const r=Math.min(-size,w/2,h/2)
         ctx.beginPath()
-        ctx.roundRect(x,y,w,h,-size)
+        if (ctx.roundRect) ctx.roundRect(x,y,w,h,r)
+        else {
+          ctx.moveTo(x+r,y)
+          ctx.arcTo(x+w,y,x+w,y+h,r)
+          ctx.arcTo(x+w,y+h,x,y+h,r)
+          ctx.arcTo(x,y+h,x,y,r)
+          ctx.arcTo(x,y,x+w,y,r)
+          ctx.closePath()
+        }
         ctx.fill()
         return
       }
-      if (size<=0) return ctx.fillRect(x,y,w,h)
+      if (size===0) return ctx.fillRect(x,y,w,h)
       ctx.textBaseline="middle"
       ctx.font=size+"px system-ui,sans-serif"
       ctx.textAlign=align==="C"?"center":align==="R"?"right":"left"

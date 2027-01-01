@@ -1,3 +1,47 @@
+// Standalone windows can resume with a different visible area without
+// firing window.resize. Both engines measure the canvas on that event.
+export function fitViewport(canvas,env=window) {
+  const view=env.visualViewport
+  const style=canvas.parentElement.style
+  let width,height,pending=false
+  function measure() {
+    if (view && view.width>0 && view.height>0) {
+      style.width=view.width+"px"
+      style.height=view.height+"px"
+      style.left=view.offsetLeft+"px"
+      style.top=view.offsetTop+"px"
+    }
+    const w=canvas.clientWidth,h=canvas.clientHeight
+    if (!w || !h || (w===width && h===height)) return false
+    width=w
+    height=h
+    return true
+  }
+  function refresh() {
+    if (pending || env.document.hidden) return
+    pending=true
+    env.requestAnimationFrame(()=>{
+      pending=false
+      if (!env.document.hidden && measure()) env.dispatchEvent(new Event("resize"))
+    })
+  }
+  measure()
+  env.addEventListener("resize",()=>{
+    if (!env.document.hidden) measure()
+  },true)
+  view?.addEventListener("resize",refresh)
+  view?.addEventListener("scroll",refresh)
+  env.addEventListener("pageshow",refresh)
+  env.addEventListener("orientationchange",refresh)
+  env.document.addEventListener("visibilitychange",()=>{
+    if (!env.document.hidden) {
+      width=height=undefined
+      refresh()
+    }
+  })
+  if (env.ResizeObserver) new env.ResizeObserver(refresh).observe(canvas)
+}
+
 // Return a reason for Canvas so the menu can explain the decision even
 // after a cached download has cleared the loading message.
 const lite=(reason,retry=false)=>({renderer:"canvas",reason,retry})

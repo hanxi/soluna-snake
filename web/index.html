@@ -8,9 +8,15 @@
 <link rel="icon" href="./icons/192.png">
 <title>贪吃蛇大冒险 · Soluna</title>
 <style>
-body{margin:0;display:grid;place-items:center;height:100vh;height:100dvh;background:#e5eaf2}
-main{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden}
+html,body{margin:0;overflow:hidden;overscroll-behavior:none;background:#e5eaf2}
+main{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;
+  box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #canvas{display:block;width:100%!important;height:100%!important;touch-action:none;outline:none}
+/* Use the control's own rounded surface for touch feedback. */
+#canvas,#quality,a,button,summary{-webkit-tap-highlight-color:transparent}
+button,summary{-webkit-appearance:none;appearance:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:enabled:active,summary:active,a:active{filter:brightness(.92)}
+a{border-radius:6px}
 #loading{position:fixed;top:45%;width:100%;text-align:center;color:#385074;font:500 15px/1.5 system-ui,sans-serif;pointer-events:none}
 #loading a,#reason a{color:#305b99;pointer-events:auto}
 #reason a{white-space:nowrap}
@@ -32,7 +38,8 @@ main{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden}
 #options #check-update:disabled{opacity:.65;cursor:wait}
 #options #update-status{margin-top:6px;text-align:center;font-weight:400}
 #update-status:empty{display:none}
-#quality :focus-visible{outline:2px solid #405777;outline-offset:3px}
+button:focus:not(:focus-visible),summary:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
+:is(button,summary,a):focus-visible{outline:2px solid #405777;outline-offset:2px}
 #options p{font-size:13px;margin:12px 2px 0}
 #options #reason,#options #hint{font-weight:400;color:#546985;margin-top:4px}
 #options #hint{margin-top:12px}
@@ -113,9 +120,10 @@ async function start() {
       request.send()
     })
   }
-  const [frames,{selectRenderer,displayControls,updateControls}]=await Promise.all([
+  const [frames,{selectRenderer,displayControls,updateControls,fitViewport}]=await Promise.all([
     import("./frames.js"+version),import("./display.js"+version)
   ])
+  fitViewport(canvas)
   const sw=navigator.serviceWorker
   if (sw && window.isSecureContext) {
     const checkVersion=()=>sw.controller?.postMessage("revision")

@@ -1,5 +1,46 @@
 import assert from "node:assert/strict"
-import {selectRenderer,updateControls} from "../web/display.js"
+import {selectRenderer,updateControls,fitViewport} from "../web/display.js"
+
+{
+  const env=new EventTarget(),style={},sizes=[]
+  const view=env.visualViewport=Object.assign(new EventTarget(),{
+    width:390,height:844,offsetTop:0,offsetLeft:0
+  })
+  env.document=new EventTarget()
+  let frame,inset=34,observe
+  env.requestAnimationFrame=fn=>{frame=fn}
+  env.ResizeObserver=class {
+    constructor(fn){observe=fn}
+    observe(){}
+  }
+  const canvas={
+    parentElement:{style},
+    get clientWidth(){return parseFloat(style.width)},
+    get clientHeight(){return parseFloat(style.height)-inset}
+  }
+  fitViewport(canvas,env)
+  assert.equal(canvas.clientHeight,810)
+  env.addEventListener("resize",()=>sizes.push([canvas.clientWidth,canvas.clientHeight]))
+  env.document.hidden=true
+  env.document.dispatchEvent(new Event("visibilitychange"))
+  view.height=780
+  env.document.hidden=false
+  env.document.dispatchEvent(new Event("visibilitychange"))
+  frame()
+  assert.deepEqual(sizes,[[390,746]])
+  Object.assign(view,{width:844,height:390,offsetTop:8})
+  view.dispatchEvent(new Event("resize"))
+  frame()
+  assert.equal(style.top,"8px")
+  assert.deepEqual(sizes.at(-1),[844,356])
+  inset=20
+  observe()
+  frame()
+  assert.deepEqual(sizes.at(-1),[844,370])
+  observe()
+  frame()
+  assert.equal(sizes.length,3)
+}
 
 function browser() {
   const memory=new Map()

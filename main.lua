@@ -531,7 +531,7 @@ function cb.frame()
     local dt=math.min(.1,elapsed)
     last=now
     if account then
-        ui.begin(batch,draw,width,height,pressed,now,args.round)
+        ui.begin(batch,draw,width,height,pressed,now,args.round,scale)
         account.update(elapsed)
     end
     if choosing then

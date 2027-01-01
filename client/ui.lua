@@ -4,7 +4,9 @@ local label=require "client.label"
 local U={ink=0xff354f72,muted=0xff637c9b,orange=0xffdb5524,teal=0xff127e86,white=0xffffffff,
     paper=0xfff6faff,blue=0xffe2ecf8,line=0xffd7e4f0,hot=0xfffa6b36,aqua=0xff16979e}
 local batch,draw,w,h,pressed,ox,oy,k,targets
-function U.begin(b,d,width,height,down,time,round)
+local pixelScale
+function U.begin(b,d,width,height,down,time,round,scale)
+    pixelScale=scale or 1
     U.round=round
     batch,draw,w,h,pressed=b,d,width,height,down
     U.time,U.batch,U.draw,U.w,U.h=time,b,d,w,h
@@ -35,29 +37,58 @@ end
 local function strip(x,y,width,height,color)
     batch:add(quad.quad(width,height,color),x,y)
 end
-function U.box(x,y,width,height,color,radius)
-    local r=math.min(radius or 24,width//2,height//2)
-    x,y=math.floor(x-width/2),math.floor(y-height/2)
-    if U.round then return U.round("",x,y,width,height,-r,color,"") end
-    local last,top
-    for i=0,r-1 do
-        local inset=math.floor(r-math.sqrt(r*r-(r-i-.5)^2)+.5)
-        if last~=inset then
-            if last then
-                strip(x+last,y+top,width-2*last,i-top,color)
-                strip(x+last,y+height-i,width-2*last,i-top,color)
-            end
-            last,top=inset,i
+-- Rasterize rounded corners in framebuffer pixels. Keep the straight middle
+-- as one quad and mirror the corner coverage so translucent layers never overlap.
+local shapes,count={},0
+local function rounded(width,height,r,color)
+    local key=string.pack("<I4I4I4I4",width,height,r,color)
+    if shapes[key] then return shapes[key] end
+    if count>=128 then shapes,count={},0 end
+    local parts={}
+    local function add(x,y,w,h,c)
+        if w>0 and h>0 then
+            parts[#parts+1]={quad.quad(w,h,c),x,y}
         end
     end
-    if not last or last==0 then
-        top=top or 0
-        strip(x,y+top,width,height-2*top,color)
-    else
-        strip(x+last,y+top,width-2*last,r-top,color)
-        strip(x+last,y+height-r,width-2*last,r-top,color)
-        if height>r*2 then strip(x,y+r,width,height-r*2,color) end
+    add(0,r,width,height-2*r,color)
+    for y=0,r-1 do
+        local dy=r-y-.5
+        local bottom=height-1-y
+        local x=math.max(0,math.floor(r-math.sqrt((r+.5)^2-dy^2)))
+        while x<r do
+            local coverage=r+.5-math.sqrt((r-x-.5)^2+dy^2)
+            if coverage>=1 then break end
+            local alpha=math.floor((color>>24)*coverage+.5)
+            if alpha>0 then
+                local edge=(color&0xffffff)|(alpha<<24)
+                add(x,y,1,1,edge)
+                add(width-1-x,y,1,1,edge)
+                add(x,bottom,1,1,edge)
+                add(width-1-x,bottom,1,1,edge)
+            end
+            x=x+1
+        end
+        add(x,y,width-2*x,1,color)
+        add(x,bottom,width-2*x,1,color)
     end
+    shapes[key],count=parts,count+1
+    return parts
+end
+
+function U.box(x,y,width,height,color,radius)
+    local r=math.min(radius or 24,width/2,height/2)
+    x,y=x-width/2,y-height/2
+    if U.round then return U.round("",x,y,width,height,-math.floor(r),color,"") end
+    if r==0 then return strip(x,y,width,height,color) end
+    local s=pixelScale*k
+    local pw=math.max(1,math.floor(width*s+.5))
+    local ph=math.max(1,math.floor(height*s+.5))
+    local pr=math.min(math.floor(r*s+.5),pw//2,ph//2)
+    local parts=rounded(pw,ph,pr,color)
+    -- Cancel the outer scale, allowing for Soluna's fixed-point truncation.
+    batch:layer(1.0001/s,x,y)
+    for _,part in ipairs(parts) do batch:add(part[1],part[2],part[3]) end
+    batch:layer()
 end
 function U.text(value,x,y,width,size,color,align)
     width=math.floor(width)

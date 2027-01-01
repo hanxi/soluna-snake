@@ -1,3 +1,4 @@
+local ui=require "client.ui"
 local app=require "soluna.app"
 local label=require "client.label"
 local quad=require "soluna.material.quad"
@@ -61,16 +62,6 @@ local function short(s,n)
     if utf8.len(s)<=n then return s end
     return s:sub(1,utf8.offset(s,n)-1).."…"
 end
-local function card(batch,x,y,w,h,color)
-    local radius=16
-    for i=0,radius-1 do
-        local inset=math.floor(radius-math.sqrt(radius^2-(radius-i-.5)^2)+.5)
-        local strip=quad.quad(w-2*inset,1,color)
-        batch:add(strip,x+inset,y+i)
-        batch:add(strip,x+inset,y+h-1-i)
-    end
-    batch:add(quad.quad(w,h-2*radius,color),x,y+radius)
-end
 local function layout(g,w,h)
     if not g.ranks or g.state=="connecting" then return end
     local full=g.expanded
@@ -93,14 +84,14 @@ end
 function M.board(batch,g,w,h,panel)
     if g.tick and (g.state=="connecting" or g.age>=.6) then
         local status=g.state=="connecting" and "正在重连" or "等待同步"
-        card(batch,w/2-62,51,168,50,0xf5edf2fa)
+        ui.box(w/2+22,76,168,50,0xf5edf2fa,16)
         label(batch,status,w/2-62,51,168,50,25,orange,"C")
     end
     local x,y,width,height,row,rows=layout(g,w,h)
     if not x then return end
     if panel and not panel(x,y,width+4,height+6,w,h,g.tick) then return end
-    card(batch,x+3,y+5,width,height,0x27506888)
-    card(batch,x,y,width,height,g.expanded and 0xfaedf2fa or 0xe9edf2fa)
+    ui.box(x+width/2+3,y+height/2+5,width,height,0x27506888,16)
+    ui.box(x+width/2,y+height/2,width,height,g.expanded and 0xfaedf2fa or 0xe9edf2fa,16)
     label(batch,"排行榜",x+16,y+3,112,46,26,ink,"L")
     label(batch,g.count.."/"..g.capacity.." 在线",x+width-173,y+4,126,44,22,muted,"R")
     label(batch,g.expanded and "−" or "+",x+width-44,y+3,40,44,30,orange,"C")
