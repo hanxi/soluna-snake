@@ -222,7 +222,7 @@ return function(account)
         for i,id in ipairs(ids) do
             local x=(i-(#ids+1)/2)*spacing
             ui.target("role"..id,x,-132,spacing,84)
-            local size=math.min(78,spacing-2)
+            local size=math.min(78,math.floor(spacing)-2)
             box(x,-132,size,size,selected==id and ui.hot or ui.line,size/2)
             box(x,-132,size-8,size-8,a.owned(id) and ui.white or ui.blue,(size-8)/2)
             ui.draw("power"..id,x,-132,.35)
