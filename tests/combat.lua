@@ -116,7 +116,6 @@ place(b,7980,500,math.pi)
 assert(not cast())
 step(w,3)
 assert(w.players[22].cause=="pea" and w.players[11].kills==1 and #w.shots==0)
-print("all seven skills, charges, seam hits, timers, protection, speed, mode and revival limits passed")
 
 local catalog=require "shared.catalog"
 for role,cfg in ipairs(catalog.roles) do
@@ -128,6 +127,11 @@ for role,cfg in ipairs(catalog.roles) do
     end
     eat(1,3)
     assert(s.skill.level==0)
+    if role==9 then
+        eat(5,4)
+        assert(s.skill.level==0 and s.skill.uses==5)
+        goto continue
+    end
     eat(4,4)
     assert(s.skill.level==4 and s.skill.uses==(cfg.uses or 0))
     local length=s.length
@@ -146,4 +150,33 @@ for role,cfg in ipairs(catalog.roles) do
     assert(s.skill.level==1)
     if cfg.duration then assert(s.skill.ends==world.time+cfg.duration*60) end
     if cfg.uses then assert(s.skill.uses==1) end
+    ::continue::
 end
+
+w,a,b,cast=setup(9,4)
+for i=1,501 do w:feed(i,500,3) end
+w:feed(12,600,2)
+assert(not cast() and cast()=="COOLDOWN" and a.skill.uses==4)
+assert(#w.food==2 and w.food[1].x==501 and w.food[2].tier==2)
+assert(a.mole and a.skill.ends==1200 and #w.shots==0)
+assert(not w:cast(22,{life=b.id}))
+step(w,10)
+assert(not a.cause and not a.frozen)
+place(a,500,500)
+place(b,600,500)
+w:step()
+assert(b.cause=="mole" and w.players[11].kills==1 and not a.cause)
+for i=1,4 do
+    w.time=a.skill.ends-1
+    assert(cast()=="COOLDOWN")
+    w:step()
+    assert(not a.mole and not cast())
+end
+assert(#w.food==1 and a.skill.uses==0)
+w.time=a.skill.ends-1
+b=w:spawn(33,1)
+place(a,500,500)
+place(b,600,500)
+w:step()
+assert(not a.mole and a.cause=="crash")
+print("Combat skills, timers, protection, charges and revival limits passed")

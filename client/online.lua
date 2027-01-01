@@ -194,6 +194,7 @@ return function(endpoint,codec,ca,name,opts)
     function g.update(dt)
         if g.closed then return end
         clock=clock+dt
+        g.presentationTime=clock
         if g.waiting and g.waiting<clock then g.waiting=nil end
         -- Keep timeout accounting on real time after a suspended browser tab.
         -- Never simulate the entire time spent away on top of a fresh packet.

@@ -23,7 +23,7 @@ g.foodTypes={
 }
 g.maxReach=0
 for _,kind in ipairs(g.foodTypes) do
-    kind.reach=19+13*kind.scale
+    kind.reach=25+13*kind.scale
     kind.reach2=kind.reach*kind.reach
     g.maxReach=math.max(g.maxReach,kind.reach)
 end

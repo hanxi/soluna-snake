@@ -162,7 +162,7 @@ for tier,points in ipairs({5,10,20,40}) do
     g.reset()
     g.snakes={g.player}
     g.time=1
-    local radius=19+13*g.foodTypes[tier].scale
+    local radius=25+13*g.foodTypes[tier].scale
     g.food={{x=radius+5,y=0,tier=tier}}
     g.toggle()
     assert(g.update(dt)==nil and g.score==0)

@@ -12,6 +12,7 @@ local errors={EXPIRED="本机凭据已失效",BAD_NAME="昵称限 1 到 12 个�
 
 local function detail(r)
     if r.duration then return "开局自动生效  ·  "..(r.duration//60).." 分钟" end
+    if r.id==9 then return "每局 5 次  ·  每次持续 20 秒" end
     if r.uses==1 then return "初始 1 次" end
     if r.uses then return "初始 "..r.uses.." 次  ·  冷却 "..r.cooldown.." 秒" end
     return "初始角色  ·  永久拥有"
@@ -215,9 +216,10 @@ return function(account)
             button(f[1],f[2],x,-219,182,58,L.filter==f[1] and ui.aqua or ui.blue,nil,24)
         end
         local ids=list()
+        local spacing=math.min(84,702/#ids)
         for i,id in ipairs(ids) do
-            local x=(i-(#ids+1)/2)*84
-            ui.target("role"..id,x,-132,84,84)
+            local x=(i-(#ids+1)/2)*spacing
+            ui.target("role"..id,x,-132,spacing,84)
             box(x,-132,78,78,selected==id and ui.hot or ui.line,39)
             box(x,-132,70,70,a.owned(id) and ui.white or ui.blue,35)
             ui.draw("power"..id,x,-132,.35)

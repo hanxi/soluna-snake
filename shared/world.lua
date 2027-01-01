@@ -158,7 +158,13 @@ function World:step()
     for _,s in ipairs(self.snakes) do
         if not s.protected and not s.armored and not s.frozen and not s.cause then
             local hit,other=rules.crashed(s,self.snakes,self.distance)
-            if hit then combat.kill(self,s,other,"crash") end
+            if hit then
+                if s.mole then
+                    if not other.mole then combat.kill(self,other,s,"mole") end
+                else
+                    combat.kill(self,s,other,"crash")
+                end
+            end
         end
     end
     local heads=nearby(self)

@@ -34,7 +34,7 @@ function M.draw(batch,draw,g,w,h)
         if u then draw(icon,u,v,scale) end
     end
     for _,f in pairs(g.items or g.food) do
-        if f.tier>=3 then mark(f,"morsel",f.tier==4 and .28 or .18) end
+        if f.tier>=3 and (g.dead or not f.hideUntil or f.hideUntil<=g.presentationTime) then mark(f,"morsel",f.tier==4 and .28 or .18) end
     end
     for id,s in pairs(g.trails or g.snakes) do
         local me=s==g.player or id==g.life

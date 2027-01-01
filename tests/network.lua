@@ -170,3 +170,28 @@ send{error="RESUME_EXPIRED"}
 g.update(.26)
 assert(g.error=="RESUME_EXPIRED" and sent[#sent].join.resume=="expired")
 print("expired dead seat returns to lobby passed")
+
+-- Cross the seam while a pickup confirmation is in flight.
+g=join()
+assert(not g.food[1].hidden)
+g.update(.12)
+assert(g.food[1].hidden and g.items[1] and g.score==0)
+for tick=6,18,6 do
+    send(packet(tick,tick-6))
+    g.update(.1)
+end
+assert(not g.food[1].hidden and g.score==0)
+local eaten=packet(24,18)
+eaten.state.eaten={1}
+eaten.state.score=10
+send(eaten)
+g.update(0)
+assert(#g.food==0 and not g.items[1] and g.score==10)
+print("predicted bite, rollback and server confirmation passed")
+
+g=join()
+g.update(.1)
+assert(g.food[1].hidden)
+g.update(.35)
+assert(g.tick==0 and not g.food[1].hidden and g.score==0)
+print("unconfirmed bites expire even when snapshots stall")

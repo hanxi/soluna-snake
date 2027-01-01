@@ -47,6 +47,14 @@ const tire=x=>circle(x,11,6.2,"#324865")+circle(x,11,2.8,"#d3e8f0")
 const truck=path("M-21 -13 H4 V8 H-21Z",gold,"#c78124",2)+path("M4 -7 H14 L21 0 V10 H4Z",hot,"#b54d2d",2)+path("M7 -4 H13 L17 1 H7Z","#bcf7ff")+line("M-14 -8 V2 M-6 -8 V2","#fff8b4",3)+tire(-12)+tire(12)
 const symbols=[circle(0,0,19,mint)+snake.replaceAll("#bc6915","#fff"),truck,portal,fire,bomb,circle(0,0,21,ice,"#5ec5e8",2)+snow,crystal]
 symbols.push(circle(0,0,20,"#96ed46","#257754",2.5)+path("M-17 4 Q0 23 18 -4 A18 18 0 0 1 -17 4","#4db641")+circle(-6,-8,5,"#efffc1")+circle(4,-12,2,"white"))
+const straw=line("M-6 9 L5 -18 H19","#833464",9)+line("M-6 9 L5 -18 H19","#ff6991",6)+line("M0 -9 L5 -7 M10 -21 V-15","white",3)
+symbols.push(straw+pair(i=>circle(i*8,5,10,violet,"#653baf",2))+circle(0,15,10,violet,"#653baf",2)+circle(-3,12,3,"white"))
+sprite("mole",64,pair(i=>circle(i*18,-14,8,"#f3ad99","#674235",4))+
+  circle(0,0,24,"#89583e","#503444",2)+circle(0,9,15,"#ffddb0")+
+  pair(i=>circle(i*11,-5,5,"#281f33")+circle(i*11-1,-7,1.8,"white")+
+    line("M"+(i*14)+" 6 l12 -4 M"+(i*14)+" 10 l12 3","#503444",2))+
+  path("M-5 12 H5 V20 H-5Z","white","#503444",1.5)+line("M0 12 V20","#503444",1)+
+  circle(0,5,8,"#ff8194","#843e54",2)+circle(-2,2,2,"white"))
 symbols.forEach((body,i)=>sprite("power"+(i+1),56,body))
 // Hats sit above the menu face. In a match the face looks to the right.
 const hats=[
@@ -58,6 +66,7 @@ const hats=[
   group("translate(0 -6) scale(.68)",crystal)
 ]
 hats.push(path("M-19 0 Q-13 -20 10 -29 L14 -19 L8 -21 L19 0Z",violet,"#543099",2)+line("M-23 1 Q0 -5 23 1","#543099",6)+line("M-15 -5 H15","#96ed46",4)+group("translate(2 -14) scale(.6)",star))
+hats.push(group("translate(0 -5)",straw))
 hats.forEach((body,i)=>sprite("hat"+(i+2),64,body))
 sprite("bubble",56,circle(0,0,24,"url(#glass)","#8ed8e7",1.8)+line("M-18 -7 Q-14 -18 -4 -19","white",2.7))
 sprite("frost",70,circle(0,0,29,"#b1f5ff88","white",2)+group("translate(16 -20) scale(.72)",snow))

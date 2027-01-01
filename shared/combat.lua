@@ -14,7 +14,7 @@ end
 
 function M.berry(s,now)
     local skill=s.skill
-    if not skill then return end
+    if not skill or s.role==9 then return end
     skill.level=skill.level+1
     if skill.level<catalog.skillLevels then return end
     skill.level=0
@@ -31,6 +31,7 @@ end
 
 function M.status(s,now)
     local active=s.skill and s.skill.ends>now
+    s.mole=active and s.role==9
     s.ghost=active and s.role==7
     s.armored=active and s.role==2
     s.protected=(s.shield or 0)>now
@@ -71,13 +72,37 @@ local function blink(w,s,x,y,view)
     return true
 end
 
+local function absorbGrapes(w,s)
+    local grapes={}
+    for _,f in ipairs(w.food) do
+        if f.tier==3 and (not f.expires or f.expires>w.time) then
+            grapes[#grapes+1]={food=f,d=w.distance(s.body[1],f)}
+        end
+    end
+    table.sort(grapes,function(a,b) return a.d<b.d end)
+    local taken={}
+    for i=1,math.min(500,#grapes) do taken[grapes[i].food]=true end
+    local n=0
+    for _,f in ipairs(w.food) do
+        if not taken[f] then
+            n=n+1
+            w.food[n]=f
+        end
+    end
+    for i=#w.food,n+1,-1 do w.food[i]=nil end
+end
+
 function M.cast(w,s,target,view)
     local skill=s and s.skill
     if not skill or skill.uses<=0 then return "EMPTY" end
     if s.frozen then return "FROZEN" end
     if s.protected then return "SHIELD" end
     if skill.ready>w.time then return "COOLDOWN" end
-    if s.role==3 then
+    if s.role==9 then
+        absorbGrapes(w,s)
+        skill.ends=w.time+catalog.roles[s.role].cooldown*60
+        M.status(s,w.time)
+    elseif s.role==3 then
         if not blink(w,s,target.x,target.y,view) then return "TARGET" end
     else
         local h=s.body[1]
@@ -145,7 +170,7 @@ function M.step(w)
         if not bomb or remove then
             for _,s in ipairs(w.snakes) do
                 if s~=b.owner and (not b.owner.player or s.player~=b.owner.player)
-                    and not s.passable and not s.cause and hits(w,b,s,bomb and catalog.bombRadius+19 or 31) then
+                    and not s.passable and not s.mole and not s.cause and hits(w,b,s,bomb and catalog.bombRadius+19 or 31) then
                     if b.kind==6 then
                         if (s.immune or 0)<=w.time then
                             s.thaw=w.time+catalog.freeze*60

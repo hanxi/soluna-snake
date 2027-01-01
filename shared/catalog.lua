@@ -15,6 +15,8 @@ local roles={
         tip="隐身并免疫远程攻击，仍要避开其他蛇。"},
     {name="法术小蛇",kind="攻击",skill="豌豆分裂",uses=1,cooldown=0,
         tip="向前发射豌豆，最多分裂成 128 颗，每颗秒杀一条蛇。"},
+    {name="吸管小蛇",kind="攻击",skill="地鼠变身",uses=5,cooldown=20,
+        tip="吸走最多500颗葡萄，变身地鼠，撞击敌人且免疫攻击。"},
 }
 for i,r in ipairs(roles) do
     r.id=i

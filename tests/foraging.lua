@@ -26,7 +26,7 @@ for _,length in ipairs{4,20,60,270} do
         rules.turn(bot,false)
         local h=bot.body[1]
         h.x,h.y=h.x+4*bot.dx,h.y+4*bot.dy
-        if (h.x-fruit.x)^2+(h.y-fruit.y)^2<(19+13*.7)^2 then ate=true break end
+        if (h.x-fruit.x)^2+(h.y-fruit.y)^2<(25+13*.7)^2 then ate=true break end
     end
     assert(ate,"bot failed to approach fruit at length "..length)
 end

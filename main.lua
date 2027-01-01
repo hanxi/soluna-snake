@@ -43,7 +43,7 @@ local names={
 for _,name in ipairs(fruits) do names[#names+1]=name end
 if endpoint then
     for _,n in ipairs{"coin","plus","chev","book","cup","spark","vs","classic","padIcon","boost","aura",
-        "bubble","frost","warning","nova"} do
+        "mole","bubble","frost","warning","nova"} do
         names[#names+1]=n
     end
     for i=1,#require("shared.catalog").roles do
@@ -414,6 +414,8 @@ local function snake(s,h,id,t)
     if count==0 then return end
     local skinID=skins[id] and id or 2+(id-2)%(#skins-1)
     if s.role and s.role>1 then skinID=appearance.roleSkin[s.role] end
+    local mole=s.role==9 and (s.passive or 0)>0
+    if mole then skinID=5 end
     if ghost then
         for i=count,1,-6*step do
             local p=samples[i]
@@ -458,11 +460,15 @@ local function snake(s,h,id,t)
     if samples[1].index==1 then
         local time=not choosing and g==offline and (g.time+t)/60 or last
         local p=samples[1]
+        if mole then
+            draw("mole",p.x,p.y,.36)
+            return
+        end
         appearance.face(batch,draw,p,s,time,id,choosing)
         if (s.shield or 0)>0 then draw("aura",p.x,p.y,.34) end
         if (s.frozen or 0)>0 then draw("frost",p.x,p.y,.35) end
     end
-    appearance.accessories(draw,samples,count,s.role,step,choosing)
+    if not mole then appearance.accessories(draw,samples,count,s.role,step,choosing) end
 end
 
 local function clamp(t)
@@ -553,7 +559,7 @@ function cb.frame()
         for y=math.floor((h.y-cy)/88)*88,h.y+cy,88 do draw("dot",x,y) end
     end
     for _,f in ipairs(g.food) do
-        if visible(f,h) then
+        if not f.hidden and visible(f,h) then
             local size=g.foodTypes[f.tier].scale
             local pulse=f.tier==4 and math.sin(now*3.5+f.x*.03) or 0
             if args.food then

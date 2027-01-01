@@ -67,7 +67,7 @@ local function food(g,camera)
         if math.abs(x)<g.halfWidth+guard+64 and math.abs(y)<g.halfHeight+guard+64 then
             n=n+1
             local p=list[n] or {}
-            p.x,p.y,p.tier=camera.x+x,camera.y+y,item.tier
+            p.x,p.y,p.tier,p.item=camera.x+x,camera.y+y,item.tier,item
             list[n]=p
         end
     end
@@ -116,6 +116,20 @@ end
 
 function scene.render(g,dt)
     food(g,g.camera)
+    -- The local head runs ahead of snapshots. Hide a predicted bite briefly,
+    -- keeping the authoritative item until the server confirms its removal.
+    local player=g.player
+    for _,f in ipairs(g.food) do
+        local item=f.item
+        local dx,dy=f.x-g.camera.x,f.y-g.camera.y
+        local touching=player.id and not g.dead and (player.frozen or 0)==0
+            and dx*dx+dy*dy<g.foodTypes[f.tier].reach2
+        if touching and not item.touching then
+            item.hideUntil=g.presentationTime+.3
+        end
+        item.touching=touching
+        f.hidden=not g.dead and (item.hideUntil or 0)>g.presentationTime
+    end
     -- Advance along the server's trail, not a straight line between packets.
     -- Keep a small jitter buffer and catch up gradually after a burst.
     if g.remoteStarted then

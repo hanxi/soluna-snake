@@ -4,7 +4,7 @@ local globe=require "client.globe"
 local catalog=require "shared.catalog"
 local text,button=ui.text,ui.button
 local M={}
-local causes={pea="被豌豆击中",fire="被火球击中",bomb="进入炸弹爆炸范围",crash="撞上了蛇身"}
+local causes={mole="被地鼠撞击",pea="被豌豆击中",fire="被火球击中",bomb="进入炸弹爆炸范围",crash="撞上了蛇身"}
 local modes={classic="经典模式",battle="技能乱斗",trial="角色试用"}
 local function duration(seconds)
     return ("%02d:%02d"):format(seconds//60,seconds%60)
@@ -143,7 +143,7 @@ function M.draw(g,a,lobby,panel)
     text("最长 "..g.stats.peak.." 节   击杀 "..g.stats.kills,207,84,208,19,ui.teal)
     ui.icon("home","home",w-72,69,84)
     local syncing=g.tick and g.age>=.6
-    if not syncing and (g.mode=="battle" or g.mode=="trial") then
+    if not syncing and g.role~=9 and (g.mode=="battle" or g.mode=="trial") then
         local compact=w<940
         local x,y=w/2,compact and 125 or 65
         local level,total=g.stats.level or 0,catalog.skillLevels
