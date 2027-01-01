@@ -356,15 +356,17 @@ print("full recovery restores local position")
 -- Measure camera speed and the motion of a parallel opponent separately.
 local rules=require "shared.rules"
 local jitter={0,7,1,0,5,0}
-local function measure(interval)
-    print(("snapshot rate %d Hz"):format(60//interval))
+local function measure(interval,calibrated)
+    print(("snapshot rate %d Hz, calibrated=%s"):format(60//interval,calibrated or false))
     for _,hz in ipairs{30,60,120,144} do
         g=join()
+        if calibrated then g.clockOffset,g.calibratedAt=100,0 end
         local tick,prev,other=interval,3960,3996
         local wobble,peak,stalls=0,0,0
         for frame=1,hz*10 do
             while tick+jitter[(tick//interval-1)%#jitter+1]<=frame*60/hz+1e-8 do
                 local msg=packet(tick,tick-interval)
+                if calibrated then msg.state.sampled=10000+tick*100/60 end
                 for _,input in ipairs(g.pending) do
                     if input.sent+.05<=tick/60 then msg.state.ack=input.seq end
                 end
@@ -392,6 +394,7 @@ local function measure(interval)
         g=join()
         local transit=interval==3 and 3 or 0
         g.baseRTT=transit/30
+        if calibrated then g.clockOffset,g.calibratedAt=100,0 end
         local s=rules.snake(3960,100,0,4)
         local prev=g.camera
         local queue,seq={},0
@@ -415,6 +418,7 @@ local function measure(interval)
             end
             if frame%interval==0 then
                 local msg=packet(frame,frame-interval)
+                if calibrated then msg.state.sampled=10000+frame*100/60 end
                 local me=msg.state.snakes[1]
                 local points={}
                 for i=interval*stride,1,-1 do
@@ -468,6 +472,7 @@ local function measure(interval)
 end
 measure(6)
 measure(3)
+measure(3,true)
 
 -- A ping must be matched by nonce. Filter transient latency spikes.
 g=join("battle")
@@ -520,3 +525,52 @@ for i,p in ipairs(expected.body) do
 end
 assert(g.camera.x==3960 and g.player.body[1]~=g.logic.body[1])
 print("authoritative rollback, ring wrap, turn and boost replay passed")
+
+-- The server clock starts 100 seconds ahead. A 100 ms round trip includes
+-- 20 ms of server work. Snapshot 3 was sampled 50 ms before receipt.
+g=join("battle")
+send{pong=sent[#sent].ping,received=10004,replied=10006}
+local timed=packet(3,0)
+timed.state.sampled=10005
+send(timed)
+g.update(.1)
+assert(math.abs(g.rtt-.08)<1e-8 and math.abs(g.clockOffset-100)<1e-8)
+assert(math.abs(g.snapshotAge-.05)<1e-8 and g.logic.tick==6)
+-- A burst of late snapshots must not add another half RTT to the replay.
+for tick=6,9,3 do
+    local msg=packet(tick,tick-3)
+    msg.state.sampled=10000+tick*100/60
+    send(msg)
+end
+g.update(.1)
+assert(g.logic.tick==12 and g.metrics.packets==4)
+for tick=12,126,3 do
+    local msg=packet(tick,tick-3)
+    msg.state.sampled=10000+tick*100/60
+    send(msg)
+    g.update(.05)
+end
+assert(g.metrics.maxFrame and g.metrics.maxGap and g.metrics.maxError)
+assert(math.abs(g.metrics.rate-20)<.1 and math.abs(g.metrics.fps-20)<.1)
+send{pong=sent[#sent].ping,received=10225,replied=10225}
+g.update(.3)
+assert(g.clockOffset==100 and g.jitter>0)
+g.update(1.2)
+assert(not g.clockOffset and not g.snapshotAge and not g.clockPhase)
+print("server offset, processing delay, packet bursts, outlier and suspend passed")
+
+-- Startup contention can delay only the return path of the first probe.
+g=join("battle")
+send{pong=sent[#sent].ping,received=10001,replied=10001}
+g.update(.12)
+local fast=packet(6,0)
+fast.state.sampled=10012
+send(fast)
+g.update(.01)
+assert(g.snapshotAge==0 and math.abs(g.clockOffset-99.99)<.00001)
+local invalid=packet(12,6)
+invalid.state.sampled=11000
+send(invalid)
+g.update(.1)
+assert(not g.snapshotAge and not g.clockPhase)
+print("asymmetric first probe and unrelated clock fallback passed")

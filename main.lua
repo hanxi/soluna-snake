@@ -219,7 +219,12 @@ local function act(action)
     elseif action=="board" then g.expanded=not g.expanded sound("tap")
     elseif action=="toggle" then toggle()
     elseif action=="again" then choose(g.mode,g.role)
-    elseif action=="map" then g.largeMap=not g.largeMap
+    elseif action=="network" then
+        g.showNetwork=not g.showNetwork
+        if g.showNetwork and width<960 and height<920 then g.largeMap=false end
+    elseif action=="map" then
+        g.largeMap=not g.largeMap
+        if g.largeMap and width<960 and height<920 then g.showNetwork=false end
     elseif action=="cast" then g.cast() sound("tap")
     elseif action=="speed" then g.speed(not g.boost)
     elseif action=="coins" then lobby.pay("death")
@@ -248,6 +253,7 @@ function cb.key(k,state)
         elseif keys[k] then choose("offline") g.steer(table.unpack(keys[k])) end
     elseif lobby and lobby.page=="pay" then
         if k==256 then act("back") end
+    elseif k==78 and g~=offline and g.state=="run" then act("network")
     elseif k==256 and g.aim then g.aim=false
     elseif (k==256 or k==79) and g.dead and not g.result then g.finish()
     elseif k==256 or k==79 then leave()

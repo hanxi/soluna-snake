@@ -193,7 +193,10 @@ local function message(c,data,kind)
     if not k or next(msg,k) then return "BAD_PACKET" end
     c.last=now
     local p=c.player
-    if k=="ping" and (p or c.account) then send(c.fd,{pong=v}) return end
+    if k=="ping" and (p or c.account) then
+        send(c.fd,{pong=v,received=now,replied=skynet.now()})
+        return
+    end
     if not p then
         if k=="join" and not c.account then return enter(c,v) end
         if k~="account" then return "BAD_PACKET" end

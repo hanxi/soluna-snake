@@ -50,8 +50,15 @@ rejected({version=2,name="bad name"},"BAD_NAME")
 local a=connect()
 wait(function() return a.s end)
 assert(#a.w.resume==32 and not a.s.base and a.w.capacity==tonumber(arg[2]))
+local initialScore=a.s.score
 wait(function() return a.s.base end)
-assert(not a.s.players and not a.s.ranks)
+-- Random food can be picked up before the very first delta.
+assert(not a.s.ranks)
+if a.s.score==initialScore then
+    assert(not a.s.players)
+else
+    assert(#a.s.players==1 and a.s.players[1].score==a.s.score)
+end
 send(a,{input={seq=1,angle=65535}})
 wait(function() return a.s.ack==1 end)
 local b=connect()

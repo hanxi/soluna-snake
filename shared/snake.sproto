@@ -167,6 +167,7 @@
     level 23 : integer
     orbit 24 : binary
     target 25 : integer
+    sampled 26 : integer
 }
 .Summary {
     mode 0 : string
@@ -193,4 +194,6 @@
     notice 5 : string
     profile 6 : Profile
     result 7 : Result
+    received 8 : integer
+    replied 9 : integer
 }

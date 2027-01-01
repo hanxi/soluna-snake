@@ -34,7 +34,7 @@ end
 
 function M.reset(g,me)
     g.inputs,g.steps,g.phase={},0,g.tick
-    g.phasePeak,g.phaseStart=nil,0
+    g.phasePeak,g.phaseStart,g.clockPhase,g.clockTicks=nil,0,nil,nil
     restore(g,me)
 end
 
@@ -60,7 +60,23 @@ function M.replay(g,me)
         g.phasePeak,g.phaseStart=nil,g.steps
     end
     local lead=math.min(9,(g.baseRTT or 0)*30)
-    local count=math.min(capacity,g.steps,math.floor(g.phase-phase+lead+.5))
+    local ahead=g.phase-phase+lead
+    if g.snapshotAge then
+        -- Sample time already includes transit and queueing. Filter the
+        -- tick offset, not packet age, so late packets do not move the clock.
+        local observed=phase+(g.snapshotAge-g.accumulator)*60
+        local prev=g.clockPhase or observed
+        g.clockPhase=prev+math.max(-.25,math.min(.25,(observed-prev)*.125))
+        -- Hysteresis prevents 10 ms timestamp rounding from toggling
+        -- between two replay lengths at a half-tick boundary.
+        if not g.clockTicks or math.abs(g.clockPhase-g.clockTicks)>.75 then
+            g.clockTicks=math.floor(g.clockPhase+.5)
+        end
+        ahead=g.clockTicks-phase
+    else
+        g.clockPhase,g.clockTicks=nil,nil
+    end
+    local count=math.min(capacity,g.steps,math.max(0,math.floor(ahead+.5)))
     local s=restore(g,me)
     local confirmed={target=s.target,boost=s.boost}
     for step=g.steps-count+1,g.steps do

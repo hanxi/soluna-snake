@@ -3,7 +3,7 @@ local function noop() end
 package.loaded["client.ui"]={
     w=1280,h=720,plate=noop,box=noop,icon=noop,
     draw=function(name,x) if x==1168 then icons[name]=true end end,
-    text=function(label,x) if x==600 or x==1168 then labels[label]=true end end,
+    text=function(label,x) if x==600 or x==1168 or x==134 or x==108 or x==236 then labels[label]=true end end,
     target=function(name) targets[name]=true end,
 }
 package.loaded["client.social"]={board=noop}
@@ -39,3 +39,12 @@ check("battle",4,"烈焰火球  ×5",true)
 assert(labels["等级 4/5"])
 check("classic",4,"烈焰火球  禁用")
 assert(not labels["等级 4/5"])
+
+g.metrics={fps=60,maxFrame=.035,rate=20,maxGap=.15,maxError=4.2}
+g.age,g.rtt,g.jitter,g.snapshotAge=.02,.08,.005,.04
+check("battle",4,"烈焰火球  ×5",true)
+assert(targets.network and labels["60 FPS   80 ms  +"] and not labels["最长帧耗时"])
+g.showNetwork=true
+check("battle",4,"烈焰火球  ×5",true)
+assert(labels["35 ms"] and labels["150 ms"] and labels["20 Hz"] and labels["4.2 px"] and labels["已校准"])
+print("network HUD collapsed and expanded passed")

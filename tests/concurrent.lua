@@ -5,16 +5,26 @@ local online=require "client.online"
 local codec=require "server.codec"
 local url,capacity=assert(arg[1]),assert(tonumber(arg[2]))
 local users={}
+-- This integration test runs on Linux. Processing a full room can take
+-- longer than the polling sleep, so drive all clients with elapsed time.
+local function monotonic()
+    local f <close> = assert(io.open("/proc/uptime"))
+    return assert(f:read("n"))
+end
+local last=monotonic()
 local function wait(ready)
     local deadline=os.time()+15
     repeat
+        local now=monotonic()
+        local dt=now-last
+        last=now
         local done=true
         for _,u in ipairs(users) do
-            u.a.update(.01)
+            u.a.update(dt)
             assert(not u.a.error,u.a.error)
             assert(not u.error,u.error)
             if u.g then
-                u.g.update(.01)
+                u.g.update(dt)
                 assert(not u.g.error,u.g.error)
             end
             if not ready(u) then done=false end
@@ -71,6 +81,9 @@ for _,u in ipairs(users) do
     assert(g.count==rooms[g.room] and #g.ranks==g.count)
     assert(not g.resync and g.state~="connecting")
     assert(g.rtt and g.baseRTT>0 and g.jitter>=0)
+    assert(g.clockOffset,"missing server clock")
+    assert(g.stats.sampled,"missing room timestamp")
+    assert(g.snapshotAge,("invalid snapshot age %.3f RTT %.3f"):format(g.presentationTime+g.clockOffset-g.stats.sampled/100,g.rtt))
     g.close()
 end
 print(("concurrent login, balances, purchases, AOI and %d + 1 room split passed"):format(capacity))

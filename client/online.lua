@@ -3,6 +3,7 @@ local updateProfile=require "client.profile"
 local rules=require "shared.rules"
 local scene=require "client.scene"
 local tau=2*math.pi
+local sync=require "client.sync"
 local prediction=require "client.prediction"
 local predictionWindow=prediction.window
 local function delta(d,size) return (d+size/2)%size-size/2 end
@@ -40,8 +41,8 @@ local function advance(g,dt)
     if p.frozen>0 or (g.stats and g.stats.orbit) then g.camera=p.body[1] return end
     -- Coast through late packets, but stop predicting during a disconnect.
     g.accumulator=g.accumulator+math.min(dt,math.max(0,predictionWindow-g.age))
-    while g.accumulator>=1/60 do
-        g.accumulator=g.accumulator-1/60
+    while g.accumulator+1e-9>=1/60 do
+        g.accumulator=math.max(0,g.accumulator-1/60)
         p.target=g.target
         rules.turn(p,true)
         p.stride=g.boost and 2 or 1
@@ -49,6 +50,7 @@ local function advance(g,dt)
         local x,y=prediction.error(g,p)
         x,y=x-4*p.dx*p.stride,y-4*p.dy*p.stride
         local distance=math.sqrt(x*x+y*y)
+        g.metrics.error=math.max(g.metrics.error,distance)
         -- Ignore subpixel quantization. For large errors close the gap
         -- faster, but never let a correction reverse forward movement.
         local cap=distance>64 and 1.8 or 1
@@ -160,7 +162,7 @@ return function(endpoint,codec,ca,name,opts)
     end
     local function connect()
         last,seq,g.pending,g.sentAngle=clock,0,{},nil
-        g.rtt,g.jitter,g.baseRTT,g.probe=nil,0,nil,nil
+        sync.reset(g)
         g.ping=clock+(opts.mode and 0 or 15)
         local err
         conn,err=net.websocket{
@@ -180,18 +182,10 @@ return function(endpoint,codec,ca,name,opts)
                     g.width,g.height,token,g.room=w.width,w.height,w.resume,w.room
                     dirty=g.target~=nil
                 elseif msg.pong then
-                    if msg.pong==g.probe then
-                        local sample=clock-g.probeTime
-                        g.probe=nil
-                        if sample>0 and sample<2 then
-                            local prior=g.rtt or sample
-                            g.jitter=g.jitter*.75+math.abs(sample-prior)*.25
-                            g.rtt=prior+(sample-prior)*.125
-                            g.baseRTT=math.min(sample,(g.baseRTT or sample)+.005)
-                        end
-                    end
+                    sync.pong(g,msg,clock)
                 elseif msg.state then
                     if apply(g,msg.state) then
+                        sync.snapshot(g,msg.state,clock)
                         received,last,attempts=true,clock,0
                     end
                 elseif msg.result then
@@ -217,7 +211,13 @@ return function(endpoint,codec,ca,name,opts)
     end
     function g.update(dt)
         if g.closed then return end
+        local elapsed=dt
         clock=clock+dt
+        if g.calibratedAt and (dt>1 or clock-g.calibratedAt>10) then
+            g.clockOffset,g.calibratedAt,g.clockPhase,g.snapshotAge=nil,nil,nil,nil
+            g.baseRTT,g.probe,g.clockTicks=nil,nil,nil
+            g.ping=clock
+        end
         g.presentationTime=clock
         if g.waiting and g.waiting<clock then g.waiting=nil end
         -- Keep timeout accounting on real time after a suspended browser tab.
@@ -272,6 +272,7 @@ return function(endpoint,codec,ca,name,opts)
         end
         g.inputSeq=dirty and seq+1 or seq
         render(g,dt)
+        sync.frame(g,elapsed)
         local event=g.event
         g.event=nil
         return event

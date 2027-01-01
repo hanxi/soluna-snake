@@ -31,6 +31,7 @@ local function standings()
 end
 
 local function broadcast()
+    local sampled=skynet.now()
     local grid=world:index()
     local scoresChanged=false
     for id,c in pairs(clients) do
@@ -54,6 +55,7 @@ local function broadcast()
         if c.online then
             local p=world.players[id]
             local state,baseline=world:snapshot(c.baseline,p,grid)
+            state.sampled=sampled
             if not c.baseline or changed or scoresChanged then state.players=roster end
             if not c.baseline or changed or reordered then state.ranks=order end
             c.baseline=baseline

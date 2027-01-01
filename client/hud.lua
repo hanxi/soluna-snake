@@ -127,6 +127,34 @@ local function status(g)
     ui.draw("boost",x,y,.36)
     text(g.boost and "减速" or "加速",x,y+68,116,22,g.boost and ui.orange or ui.ink)
 end
+local function milliseconds(seconds)
+    return seconds and ("%.0f ms"):format(seconds*1000) or "--"
+end
+
+local function network(g)
+    local m=g.metrics
+    if not m then return end
+    local fps=m.fps and ("%.0f FPS"):format(m.fps) or "-- FPS"
+    local alert=g.age>=.3 or (g.rtt or 0)>.2
+    ui.target("network",134,135,214,46)
+    ui.box(134,135,214,40,0xee375375,20)
+    text(fps.."   "..milliseconds(g.rtt)..(g.showNetwork and "  −" or "  +"),
+        134,135,200,19,alert and ui.orange or ui.white)
+    if not g.showNetwork then return end
+    ui.box(172,245,290,170,0xf2375375,20)
+    local function row(i,name,value)
+        local y=181+i*26
+        text(name,108,y,126,18,ui.white,"L")
+        text(value,236,y,126,18,ui.white,"R")
+    end
+    row(0,"最长帧耗时",milliseconds(m.maxFrame))
+    row(1,"往返抖动",milliseconds(g.rtt and g.jitter))
+    row(2,"快照频率",m.rate and ("%.0f Hz"):format(m.rate) or "--")
+    row(3,"最长收包间隔",milliseconds(m.maxGap))
+    row(4,"最大位置偏差",m.maxError and ("%.1f px"):format(m.maxError) or "--")
+    row(5,"时钟校准",g.snapshotAge and "已校准" or "估算中")
+end
+
 function M.draw(g,a,lobby,panel)
     local w,h=ui.w,ui.h
     if g.notice then lobby.error(g.notice) g.notice=nil end
@@ -174,5 +202,6 @@ function M.draw(g,a,lobby,panel)
     end
     status(g)
     social.board(ui.batch,g,w,h,panel)
+    network(g)
 end
 return M
