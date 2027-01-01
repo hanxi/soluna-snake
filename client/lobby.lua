@@ -32,7 +32,7 @@ local function hero(snake,id,x,y,factor)
     local wave=.31*math.sin(t*1.8)
     menu.ribbon(ui.batch,snake,1,x-26*factor,y+8*factor,1.78*factor,-.07,wave,id)
     ui.draw("fruitShade",x+188*factor,y-5*factor,1.55*factor)
-    ui.draw("fruit",x+188*factor,y+(-14+wave*12)*factor,1.55*factor)
+    ui.draw("berry",x+188*factor,y+(-14+wave*12)*factor,1.55*factor)
     ui.draw("spark",x-130*factor,y-78*factor,.28*factor)
     ui.draw("spark",x+142*factor,y+61*factor,.37*factor)
 end

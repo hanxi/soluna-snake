@@ -38,6 +38,7 @@ end
 
 M.ribbon=ribbon
 
+local varieties={"orange","pear","grapes","berry"}
 local fruit={
     {-265,-260,.85},{-292,-58,1.15},{238,-122,.8},{276,130,1.25},
     {-257,198,.82},{-108,347,.95},{233,284,.7},{-18,-344,.7},
@@ -55,13 +56,13 @@ function M.draw(batch,draw,snake,w,h,t,online,failed,pressed,scale)
     ribbon(batch,snake,4,x-8+57*narrow,-y*.60-182*narrow,2.65-.55*narrow,2.18,1.9+.4*math.sin(t+.9))
     for i,p in ipairs(fruit) do
         draw("fruitShade",p[1],p[2],p[3])
-        draw("fruit",p[1],p[2]-4+3*math.sin(t*1.6+i),p[3])
+        draw(varieties[(i-1)%#varieties+1],p[1],p[2]-4+3*math.sin(t*1.6+i),p[3])
     end
     batch:layer(1,0,online and -54 or 0)
     local wave=.31*math.sin(t*1.8)
     ribbon(batch,snake,1,-46,-233,1.72,-.07,wave)
     draw("fruitShade",181,-246,1.7)
-    draw("fruit",181,-254+wave*12,1.7)
+    draw("berry",181,-254+wave*12,1.7)
     draw("wordmark",0,-68,.5)
     batch:layer()
     if online then online.field(batch,draw,t,k*scale,w*scale/2,h*scale/2) end

@@ -96,7 +96,7 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
   // These sprites are axis-aligned and have a fixed set of sizes. On a
   // large canvas, filter them once at display size, then copy 1:1. Keep
   // moving heads, rotated details and pulsing fruit on the smooth path.
-  const fixed=new Set(["fruit","brightFruit","@well","@pad","@padShadow","art/score.png","art/button.png"])
+  const fixed=new Set(["orange","pear","grapes","@well","@pad","@padShadow","art/score.png","art/button.png"])
   let cache,transform
   function stamp(key,img,x,y,k) {
     const id=key+k
@@ -248,15 +248,13 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
   resize()
   if (!module._boot(width,height)) throw Error("游戏启动失败，请在系统浏览器打开")
   // Scale the fruit, shadow and glow together, including the pulse.
-  for (const key of ["fruit","brightFruit"]) {
+  for (const key of ["orange","pear","grapes","berry"]) {
     const target=surface(key,80,80)
-    if (key==="brightFruit") target.drawImage(images["@halo"],0,0)
+    if (key==="grapes" || key==="berry") target.drawImage(images["@halo"],0,0)
     target.drawImage(images["art/fruitShade.png"],6,6)
-    target.drawImage(images["art/fruit.png"],6,4)
+    target.drawImage(images["art/"+key+".png"],6,4)
     downsample(key,2)
   }
-  images.pulseFruit=images.brightFruit
-  small.pulseFruit=small.brightFruit
   window.addEventListener("resize",()=>{
     resize()
     dispatch("window_resize",width,height)

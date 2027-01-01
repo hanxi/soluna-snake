@@ -1,8 +1,8 @@
-# Pebble Snake
+# 贪吃蛇大冒险（Pebble Snake）
 
 [在线试玩](https://hanxi.cc/soluna-snake/) · [高清试玩](https://hanxi.cc/soluna-snake/?quality=high) · [直接打开兼容版](https://hanxi.cc/soluna-snake/?lite=1) · [下载 Nightly](https://github.com/hanxi/soluna-snake/releases/tag/nightly) · [联机与部署](docs/online.md)
 
-用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。拖动摇杆或滑动屏幕控制方向，吃橙色果实变长。可以从自己的身体穿过，撞到其他蛇会死亡。视觉设计参考 @awe0_io 的贪吃蛇视频。
+用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。拖动摇杆或滑动屏幕控制方向，吃水果变长。橙子、梨、葡萄和草莓分别值 5、10、20 和 40 分。可以从自己的身体穿过，撞到其他蛇会死亡。视觉设计参考 @awe0_io 的贪吃蛇视频。
 
 - **技能乱斗** 用当前装备的角色加入联机房间。死亡后可花 10 蛇币复活，或结束对局领取奖励。
 - **经典模式** 所有角色只有外观差异。不能使用技能或复活，最高长度单独排名。

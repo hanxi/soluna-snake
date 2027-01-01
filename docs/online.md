@@ -1,4 +1,4 @@
-# Pebble Snake 联机指南
+# 贪吃蛇大冒险 联机指南
 
 [SkyExt](https://github.com/hanxi/skyext/commit/46caed4896ec513e73ad13bd87f398b24f16c3a9) 以 `single_node = true` 启动。一个 Skynet 进程负责游客、资产、网关和房间，MongoDB 保存长期数据。这个配置只运行一个游戏实例，不需要 etcd 和 Redis。房间和恢复令牌只在进程内存在。
 

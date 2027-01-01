@@ -25,7 +25,7 @@ end
 local args = ...
 local batch = args.batch
 local cb = {}
-soluna.set_window_title "Pebble"
+soluna.set_window_title "贪吃蛇大冒险"
 local audioOK=pcall(soluna.load_sounds,"art/sounds.dl")
 local function sound(name)
     if name and audioOK then soluna.play_sound(name) end
@@ -34,11 +34,13 @@ local function toggle()
     g.toggle()
     sound("tap")
 end
+local fruits={"orange","pear","grapes","berry"}
 local names={
-    "bead","beadShade","fruit","fruitShade","face","blink","grin","wink","tongue","scarf","lagoon","spots",
+    "bead","beadShade","fruitShade","face","blink","grin","wink","tongue","scarf","lagoon","spots",
     "globe","enemy","morsel","pointer",
     "play","pause","retry","online","offline","nickname","home","button","github","score","joining","unavailable","wordmark",
 }
+for _,name in ipairs(fruits) do names[#names+1]=name end
 if endpoint then
     for _,n in ipairs{"coin","plus","chev","book","cup","spark","vs","classic","padIcon","boost","aura",
         "bubble","frost","warning","nova"} do
@@ -70,7 +72,8 @@ if not args.trail and image.resize then
         assets[#assets+1]={name=id,filename="@"..id,x=-.5,y=-.5}
     end
     for _,n in ipairs{"face","blink","tongue","scarf","lagoon","spots"} do downsample(n,3) end
-    for _,n in ipairs{"wordmark","online","offline","home","github","score","fruit"} do downsample(n,2) end
+    for _,n in ipairs{"wordmark","online","offline","home","github","score"} do downsample(n,2) end
+    for _,name in ipairs(fruits) do downsample(name,2) end
     for i=0,9 do downsample(tostring(i),2) end
 end
 -- Overlap low-opacity shadows along the centerline instead of stamping
@@ -554,11 +557,11 @@ function cb.frame()
             local size=g.foodTypes[f.tier].scale
             local pulse=f.tier==4 and math.sin(now*3.5+f.x*.03) or 0
             if args.food then
-                args.food(f.tier,f.x,f.y,size*(1+.055*pulse))
+                args.food(fruits[f.tier],f.x,f.y,size*(1+.055*pulse))
             else
                 if f.tier>=3 then draw("halo",f.x,f.y,size*(1+.12*pulse)) end
                 draw("fruitShade",f.x,f.y,size)
-                draw("fruit",f.x,f.y-2*size,size*(1+.055*pulse))
+                draw(fruits[f.tier],f.x,f.y-2*size,size*(1+.055*pulse))
             end
         end
     end

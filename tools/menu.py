@@ -130,37 +130,45 @@ for label, name in (("正在连接…", "joining"), ("连接失败，请重试",
     text(label, 0, 26, ink)
     save(name)
 
-# Rounded monoline wordmark.
 start(460, 128)
-for offset, color in ((3, white), (0, ink)):
+for offset, colors in ((3, (white, white)), (0, (ink, "e86e37"))):
     c.save()
-    c.translate(-196, offset+3)
-    paint(color)
-    c.set_line_width(15)
-    c.move_to(-4, 39)
-    c.line_to(-4, -41)
-    c.line_to(28, -41)
-    c.curve_to(56, -41, 56, 9, 28, 9)
-    c.line_to(-4, 9)
-    c.stroke()
-    for x in (95, 362):
-        c.move_to(x+21, 32)
-        c.curve_to(x-7, 53, x-38, 28, x-24, -4)
-        c.curve_to(x-13, -29, x+26, -23, x+26, 9)
-        c.line_to(x-24, 9)
-        c.stroke()
-    for x in (168, 247):
-        c.move_to(x-28, -45)
-        c.line_to(x-28, 11)
-        c.stroke()
-        c.arc(x, 11, 28, 0, math.tau)
-        c.stroke()
-    c.move_to(299,-45)
-    c.line_to(299,24)
-    c.curve_to(299,35,303,39,311,39)
-    c.stroke()
+    c.translate(0, offset)
+    text("贪吃蛇", -111, 72, colors[0])
+    text("大冒险", 111, 72, colors[1])
     c.restore()
 save("wordmark")
+
+# Same 68px canvas and contact point as fruitShade.
+def fruit(name, light, dark, body):
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="68" height="68">
+    <defs><radialGradient id="skin" cx="32%" cy="22%" r="79%">
+    <stop stop-color="#{light}"/><stop offset="1" stop-color="#{dark}"/>
+    </radialGradient></defs>{body}</svg>"""
+    cairosvg.svg2png(bytestring=svg.encode(), write_to="art/"+name+".png")
+
+
+fruit("orange", "ffdc62", "f46b14", """
+    <circle cx="34" cy="37" r="25" fill="url(#skin)"/>
+    <path d="M34 15Q35 0 55 4Q51 19 34 15" fill="#299c65"/>
+    <ellipse cx="22" cy="26" rx="6" ry="4" fill="#fff5bf"/>
+""")
+fruit("pear", "e2fa68", "62ad20", """
+    <path d="M33 17Q32 7 41 4" fill="none" stroke="#845333" stroke-width="5"/>
+    <path d="M32 14Q18 16 15 4Q31 1 32 14" fill="#178e61"/>
+    <path d="M34 11C50 11 43 23 54 34C69 55 45 63 34 63S-1 55 14 34C25 23 18 11 34 11" fill="url(#skin)"/>
+    <ellipse cx="23" cy="38" rx="5" ry="7" fill="#f8ffd2"/>
+""")
+fruit("grapes", "d4a1ff", "7433c4", """
+    <path d="M32 19Q14 16 13 3Q32 1 32 19M32 19Q34 0 53 5Q50 20 32 19" fill="#279d6e"/>
+""" + "".join(f'<circle cx="{x}" cy="{y}" r="12" fill="url(#skin)"/>'
+              for x,y in [(34,52),(24,39),(44,39),(17,24),(51,24),(34,29)]))
+fruit("berry", "ff887a", "dc1547", """
+    <path d="M34 63C18 62 -15 6 34 13C83 6 50 62 34 63" fill="url(#skin)"/>
+    <path d="M34 11Q20 2 13 9L24 16L15 23L30 20L35 28L40 19L55 23L45 14L53 6L38 10L33 1Z" fill="#239759"/>
+    <g fill="#ffefaa">
+""" + "".join(f'<ellipse cx="{x}" cy="{y}" rx="2.4" ry="3.5"/>'
+              for x,y in [(20,31),(34,35),(48,31),(26,43),(42,43),(34,53)]) + "</g>")
 
 # Recessed nickname field with an orange pencil.
 start(418, 92)
