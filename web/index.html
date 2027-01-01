@@ -28,6 +28,10 @@ main{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden}
 #options div{display:flex;gap:3px;padding:4px;border-radius:15px;box-shadow:inset 2px 3px 6px #7183a64d,inset -2px -2px 5px #fff}
 #options button{font:inherit;flex:1;border:0;background:none;cursor:pointer;color:inherit;border-radius:12px;padding:9px 2px}
 #options button[aria-pressed=true]{color:#fff;background:linear-gradient(140deg,#ff874d,#ed5a28);box-shadow:0 2px 5px #bd572b54}
+#options #check-update{width:100%;margin-top:14px;color:white;background:#405777}
+#options #check-update:disabled{opacity:.65;cursor:wait}
+#options #update-status{margin-top:6px;text-align:center;font-weight:400}
+#update-status:empty{display:none}
 #quality :focus-visible{outline:2px solid #405777;outline-offset:3px}
 #options p{font-size:13px;margin:12px 2px 0}
 #options #reason,#options #hint{font-weight:400;color:#546985;margin-top:4px}
@@ -56,6 +60,8 @@ main{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden}
     <p id="hint"></p>
     <p id="resolution" aria-live="polite"></p>
     <p id="reason" hidden></p>
+    <button id="check-update" hidden>检查更新</button>
+    <p id="update-status" role="status"></p>
   </section>
 </details>
 </main>
@@ -107,7 +113,7 @@ async function start() {
       request.send()
     })
   }
-  const [frames,{selectRenderer,displayControls}]=await Promise.all([
+  const [frames,{selectRenderer,displayControls,updateControls}]=await Promise.all([
     import("./frames.js"+version),import("./display.js"+version)
   ])
   const sw=navigator.serviceWorker
@@ -124,15 +130,8 @@ async function start() {
     // The CDN can retain a fixed JS URL for hours. Probe the small release
     // marker separately, even while the previous worker serves cached HTML.
     const install=revision=>sw.register("./isolate.js?v="+revision,{updateViaCache:"none"})
-    const update=async()=>{
-      if (document.hidden || !navigator.onLine) return
-      try {
-        const response=await fetch("./revision.txt?t="+Date.now(),{cache:"no-store"})
-        if (!response.ok) return
-        const latest=(await response.text()).trim()
-        if (/^[a-zA-Z0-9_-]+$/.test(latest)) await install(latest)
-      } catch { /* The installed release is still playable offline. */ }
-    }
+    const update=updateControls(window,version,install,
+      document.getElementById("check-update"),document.getElementById("update-status"))
     if (!sw.controller || !new URL(sw.controller.scriptURL).searchParams.has("v")) {
       install(version.slice(3)).catch(error=>console.warn("离线缓存不可用",error))
     } else update()

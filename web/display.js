@@ -133,3 +133,64 @@ export function displayControls(canvas,frames,choice) {
   window.addEventListener("keydown",key,true)
   window.addEventListener("keyup",key,true)
 }
+
+// Manual checks share the background check and installation. The controller
+// revision message remains the only trigger for reloading the game.
+export function updateControls(env,version,install,button,status) {
+  const current=version.slice(3)
+  let pending
+  const check=async()=>{
+    if (!env.navigator.onLine) return "当前离线，联网后重试"
+    const controller=new AbortController()
+    const timer=setTimeout(()=>controller.abort(),12000)
+    let latest
+    try {
+      const response=await env.fetch("./revision.txt?t="+Date.now(),{cache:"no-store",signal:controller.signal})
+      if (!response.ok) throw Error("release marker unavailable")
+      latest=(await response.text()).trim()
+      if (!/^[a-zA-Z0-9_-]+$/.test(latest)) throw Error("invalid release marker")
+    } finally {
+      clearTimeout(timer)
+    }
+    if (latest===current) return "已是最新版本"
+    status.textContent="正在下载新版本…"
+    const reg=await install(latest)
+    const worker=reg.installing || reg.waiting || reg.active
+    if (!worker || new URL(worker.scriptURL).searchParams.get("v")!==latest) {
+      throw Error("release not registered")
+    }
+    await new Promise((resolve,reject)=>{
+      const finish=ok=>{
+        clearTimeout(timeout)
+        worker.removeEventListener("statechange",changed)
+        if (ok) resolve()
+        else reject(Error("release not activated"))
+      }
+      const changed=()=>{
+        if (worker.state==="activated") finish(true)
+        if (worker.state==="redundant") finish(false)
+      }
+      const timeout=setTimeout(()=>finish(false),120000)
+      worker.addEventListener("statechange",changed)
+      changed()
+    })
+    env.navigator.serviceWorker.controller?.postMessage("revision")
+    return "更新已就绪，回到大厅后生效"
+  }
+  function update() {
+    if (pending) return pending
+    button.disabled=true
+    status.textContent="正在检查更新…"
+    pending=check().then(message=>{status.textContent=message},()=>{
+      status.textContent="更新失败，可继续使用当前版本并重试"
+    }).finally(()=>{
+      button.disabled=false
+      pending=null
+    })
+    return pending
+  }
+  button.onclick=update
+  button.hidden=false
+  button.textContent="检查更新 · "+current.slice(0,7)
+  return ()=>{if (!env.document.hidden && env.navigator.onLine) return update()}
+}

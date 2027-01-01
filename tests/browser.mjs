@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {selectRenderer} from "../web/display.js"
+import {selectRenderer,updateControls} from "../web/display.js"
 
 function browser() {
   const memory=new Map()
@@ -122,3 +122,65 @@ assert.equal(privateTab.quality,"auto")
 privateTab.setQuality("high")
 assert.equal(privateTab.quality,"high")
 console.log("quality preview, URL preservation and storage restrictions passed")
+
+{
+  const button={hidden:true},status={}
+  let revision="first",requests=0,installs=0,probes=0
+  const worker=Object.assign(new EventTarget(),{
+    scriptURL:"https://example.org/game/isolate.js?v=second",state:"installing"
+  })
+  const env={
+    document:{hidden:false},
+    navigator:{onLine:true,serviceWorker:{controller:{postMessage(message){
+      assert.equal(message,"revision")
+      probes++
+    }}}},
+    async fetch(url,opts){
+      requests++
+      assert.match(url,/^\.\/revision\.txt\?t=\d+$/)
+      assert.equal(opts.cache,"no-store")
+      return new Response(revision)
+    }
+  }
+  const background=updateControls(env,"?v=first",async latest=>{
+    assert.equal(latest,"second")
+    installs++
+    return {installing:worker}
+  },button,status)
+  assert.equal(button.hidden,false)
+  env.document.hidden=true
+  await background()
+  assert.equal(requests,0)
+  env.document.hidden=false
+  env.navigator.onLine=false
+  await button.onclick()
+  assert.match(status.textContent,/离线/)
+  env.navigator.onLine=true
+  await button.onclick()
+  assert.match(status.textContent,/最新/)
+  assert.equal(installs,0)
+  revision="<html>"
+  await button.onclick()
+  assert.match(status.textContent,/重试/)
+  assert.equal(installs,0)
+  revision="second"
+  worker.state="redundant"
+  await button.onclick()
+  assert.match(status.textContent,/失败/)
+  assert.equal(button.disabled,false)
+  worker.state="installing"
+  const pending=background()
+  assert.equal(button.onclick(),pending)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(button.disabled,true)
+  assert.match(status.textContent,/下载/)
+  assert.equal(probes,0)
+  worker.state="activated"
+  worker.dispatchEvent(new Event("statechange"))
+  await pending
+  assert.equal(probes,1)
+  assert.equal(installs,2)
+  assert.equal(button.disabled,false)
+  assert.match(status.textContent,/就绪/)
+  console.log("manual update, offline, retry, deduplication and worker activation passed")
+}
