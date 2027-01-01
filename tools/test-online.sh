@@ -17,6 +17,7 @@ lua="$SKYNET/3rd/lua/lua"
 "$lua" tests/foraging.lua
 "$lua" tests/ranking.lua
 "$lua" tests/menu.lua
+"$lua" tests/appearance.lua
 "$lua" tests/steering.lua
 "$lua" tests/network.lua
 "$lua" 3rd/soluna-net/test.lua

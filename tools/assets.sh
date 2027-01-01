@@ -2,7 +2,7 @@
 set -euo pipefail
 dest=$1
 mkdir -p "$dest/shared" "$dest/client"
-cp client/menu.lua "$dest/client/"
+cp client/{menu,appearance}.lua "$dest/client/"
 cp -r main.game main.lua game.lua art "$dest/"
 cp shared/{rules,nickname}.lua "$dest/shared/"
 if [[ -n ${SNAKE_WS:-} ]]; then

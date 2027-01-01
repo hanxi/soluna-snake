@@ -6,6 +6,7 @@ local offline=assert(load(assert(file.load "game.lua"),"@game.lua","t"))()
 local g=offline
 local endpoint=os.getenv("SNAKE_WS") or (file.exist("endpoint.txt") and file.load("endpoint.txt"))
 local menu=require "client.menu"
+local appearance=require "client.appearance"
 local social=endpoint and require "client.social"
 local choosing,failure=true,0
 local args = ...
@@ -20,7 +21,10 @@ local function toggle()
     g.toggle()
     sound("tap")
 end
-local names={"bead","beadShade","eye","fruit","fruitShade","play","pause","retry","online","offline","nickname","home","button","github","score","joining","unavailable","wordmark"}
+local names={
+    "bead","beadShade","fruit","fruitShade","face","blink","grin","wink","tongue","scarf","lagoon","spots",
+    "play","pause","retry","online","offline","nickname","home","button","github","score","joining","unavailable","wordmark",
+}
 for i=0,9 do names[#names+1]=tostring(i) end
 local image=require "soluna.image"
 local padded={}
@@ -57,43 +61,24 @@ end
 local function byte(x)
     return math.min(255,math.max(0,math.floor(x+.5)))
 end
--- Keep the original pearl layers for the player. AI skins share the
--- same contours, with a pastel midtone and a near-white highlight.
-local pastels={
-    {246,175,183}, {144,220,201}, {193,178,237}, {247,215,144},
-    {189,220,153}, {236,173,215}, {153,203,241}, {249,191,157}
-}
-local skins={{}}
-for id=2,#pastels+1 do skins[id]={} end
-for layer=0,12 do
-    local data,w,h=image.load(assert(file.load("art/silk"..layer..".png")))
-    if args.trail then
-        -- Canvas draws the outline directly. Only send the center color.
-        local center=((h//2)*w+w//2)*4
-        data,w,h=data:sub(center+1,center+4),1,1
-    else
-        -- Preserve the sampling margin when the sprite atlas trims transparency.
-        data=data:sub(1,3).."\1"..data:sub(5,-2).."\1"
-    end
-    for id,skin in ipairs(skins) do
-        if id==1 or layer%2==0 then
-            local name="silk"..id.."_"..layer
-            local content=data
-            if id~=1 then
-                local color=pastels[id-1]
-                local t=layer/12
-                local function tint(c,shade)
-                    local shadow=shade*(1-t)^4
-                    local highlight=.72*t*t
-                    return byte(c-shadow+(255-c)*highlight)
-                end
-                local rgb=string.char(tint(color[1],51),tint(color[2],43),tint(color[3],27))
-                content=data:gsub("...(.)",function(alpha) return rgb..alpha end)
-            end
-            padded[#padded+1]={filename="@"..name,content=content,w=w,h=h}
-            assets[#assets+1]={name=name,filename="@"..name,x=-.5,y=-.5}
-            skin[#skin+1]=name
-        end
+-- All pearl layers share one alpha mask. Canvas only needs their colors.
+local skins={}
+local mask,mw,mh
+if not args.trail then
+    mask,mw,mh=image.load(assert(file.load("art/silk.png")))
+    -- Preserve the sampling margin when the sprite atlas trims transparency.
+    mask=mask:sub(1,3).."\1"..mask:sub(5,-2).."\1"
+end
+for id,palette in ipairs(appearance.palette) do
+    local skin={}
+    skins[id]=skin
+    for layer=0,12,id==1 and 1 or 2 do
+        local name="silk"..id.."_"..layer
+        local rgb=appearance.color(palette,layer/12)
+        local content=mask and mask:gsub("...(.)",function(alpha) return rgb..alpha end) or rgb.."\255"
+        padded[#padded+1]={filename="@"..name,content=content,w=mw or 1,h=mh or 1}
+        assets[#assets+1]={name=name,filename="@"..name,x=-.5,y=-.5}
+        skin[#skin+1]=name
     end
 end
 texture("halo",80,function(x,y)
@@ -291,27 +276,28 @@ local function position(s,i,t)
     return q.x+(p.x-q.x)*t,q.y+(p.y-q.y)*t
 end
 
+local last=task.counter()
 local samples={}
 local taper={}
 for i=0,31 do taper[i]=5+15*math.sqrt(i/32) end
 local function snake(s,h,id,t)
     local body=s.body
     local length=s.pointCount or #body
+    local step=choosing and 2 or 1
+    local head=choosing and appearance.menuHead or appearance.head
+    local meal=s.meal and g.time+t-s.meal
     local count=0
     for i,p in ipairs(body) do
         if visible(p,h) then
             local index=p.index or i
             local r=taper[length-index] or 20
-            if index<10 then r=r+2*(10-index)/9 end
-            if s.meal then
-                local delta=i-g.time+s.meal-t
-                if math.abs(delta)<16 then r=r+6*math.exp(-delta*delta/30) end
-            end
+            if head[index] then r=index<=4*step and head[index] or math.min(head[index],r) end
+            if meal and math.abs(i-meal)<16 then r=r+6*math.exp(-(i-meal)^2/30) end
             count=count+1
             local sample=samples[count] or {}
             samples[count]=sample
             sample.x,sample.y=position(s,i,t)
-            sample.r=r
+            sample.r,sample.index=r,index
             if not args.trail and count%2==1 then draw("shadow",sample.x,sample.y+1,r/21) end
         end
     end
@@ -324,6 +310,7 @@ local function snake(s,h,id,t)
         local stride=choosing and 3 or 2
         for j=1,#skin do
             local k=(j-1)/(#skin-1)
+            k=k*(.5+.5*k)
             local texture=skin[j]
             local scale=(1-.67*k)/32
             local flat=false
@@ -346,11 +333,10 @@ local function snake(s,h,id,t)
             if flat then batch:layer() end
         end
     end
-    if not visible(body[1],h) then return end
-    local p=samples[1]
-    local dx,dy=s.dx,s.dy
-    for side=-1,1,2 do
-        draw("eye",p.x+8*dx+side*8*dy,p.y+8*dy-side*8*dx,.8)
+    appearance.pattern(batch,draw,samples,count,skinID,step)
+    if samples[1].index==1 then
+        local time=not choosing and g==offline and (g.time+t)/60 or last
+        appearance.face(batch,draw,samples[1],s,time,id,choosing)
     end
 end
 
@@ -402,7 +388,6 @@ local function updateActivity()
     end
 end
 
-local last=task.counter()
 function cb.frame()
     local now=task.counter()
     local elapsed=math.max(0,now-last)
@@ -446,7 +431,11 @@ function cb.frame()
             end
         end
     end
-    for i=2,#g.snakes do snake(g.snakes[i],h,i,t) end
+    for i=2,#g.snakes do
+        local other=g.snakes[i]
+        -- Network snapshots can reorder the visible list as players come and go.
+        snake(other,h,other.id and other.id+1 or i,t)
+    end
     if g.death then scatter() elseif not g.dead then snake(g.player,h,1,t) end
     if g~=offline then social.tags(batch,g,h,cx,cy) end
     batch:layer()

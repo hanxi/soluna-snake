@@ -4,10 +4,11 @@
 
 | 模式选择 | 单机游戏 | 在线游戏 |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/menu.png"><img src="docs/screenshots/menu.png" alt="首页编辑昵称和选择游戏模式" width="280"></a> | <a href="docs/screenshots/offline.png"><img src="docs/screenshots/offline.png" alt="单机对局中白蛇在多条彩色 AI 蛇之间转向" width="280"></a> | <a href="docs/screenshots/online.png"><img src="docs/screenshots/online.png" alt="在线满房对局的玩家昵称和排行榜" width="280"></a> |
+| <a href="docs/screenshots/menu.png"><img src="docs/screenshots/menu.png" alt="首页编辑昵称和选择游戏模式" width="280"></a> | <a href="docs/screenshots/offline.png"><img src="docs/screenshots/offline.png" alt="戴橙色围巾的白蛇在多条彩色 AI 蛇之间转向" width="280"></a> | <a href="docs/screenshots/online.png"><img src="docs/screenshots/online.png" alt="在线满房对局的玩家昵称和排行榜" width="280"></a> |
 
 用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。网页版根据设备与网络自动选择 WebGPU 多线程版或 Canvas 兼容版。微信内置浏览器也会检测实际能力，详情见[浏览器兼容模式](docs/online.md#浏览器兼容模式)。首页右下角的 GitHub 按钮通过 `soluna.url.open` 打开[项目仓库](https://github.com/hanxi/soluna-snake)。视觉设计参考 @awe0_io 的贪吃蛇视频。
 
+- **认出自己的蛇** 戴橙色围巾、背上有薄荷色斑点的白蛇是你。蛇信指向前进方向。
 - **在线游戏**自动加入有空位的房间。默认每房最多 16 人，人数少时 AI 补位。地图大小为 4000 × 4000，越过边缘会从另一侧出现。死亡后可在原房间重生，联机时无法暂停。
 - **昵称与排名** 点击首页铅笔修改昵称，支持 1～12 个汉字、英文字母或数字。房间排行榜只统计真人，橙色为自己。点击榜单可查看全部名次。
 - **单机游戏**使用无限地图，镜头跟随蛇头，8 条 AI 蛇自动补位。无需连接游戏服务器。
@@ -55,6 +56,8 @@ soluna main.game
 先运行 `git submodule update --init --recursive`。根目录的 [make.lua](make.lua) 将 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto) 链接为 `snake_net`。联机版还需要打包[协议](shared/snake.sproto)、服务器地址和对应平台的扩展，详见[客户端构建](docs/online.md#客户端构建)。
 
 [Pages](.github/workflows/pages.yml) 和 [Nightly](.github/workflows/nightly.yml) 从仓库变量 `SNAKE_WS` 读取连接地址。联机使用 `wss://snake.hanxi.cc/ws/v2`，旧版需要更新。留空时只显示单机入口。[Skynet 服务](server/gateway.lua) 通过 [Docker Compose](compose.yaml) 部署，使用[现有 Cloudflare Tunnel](docs/online.md#复用现有-cloudflare-tunnel) 提供 WSS。
+
+蛇的[造型和配色](client/appearance.lua)由各端共用。[角色贴图脚本](tools/snake.cjs)生成的 PNG 已随仓库提供。修改矢量图案时，在装有 `@resvg/resvg-js` 2.6.2 的 Node.js 环境中运行 `node tools/snake.cjs` 即可重新生成。
 
 ## 许可
 

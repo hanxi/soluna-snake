@@ -56,7 +56,7 @@ g.update(0)
 assert(#g.food==1 and g.food[1].x==4030)
 -- The head is offscreen but the middle of this snake crosses the viewport.
 local long=g.snakes[2].pointCount==400 and g.snakes[2] or g.snakes[3]
-assert(long.pointCount==400 and #long.body<300 and long.body[2].index>50)
+assert(long.id==3 and long.pointCount==400 and #long.body<300 and long.body[2].index>50)
 for _,p in ipairs(long.body) do
     assert(p.x==4860-4*(p.index-1))
 end
@@ -74,7 +74,9 @@ spawn.state.snakes[2]=newcomer
 send(spawn)
 g.update(0)
 local joined=g.snakes[2].pointCount==34 and g.snakes[2] or g.snakes[3]
-assert(joined.pointCount==34 and joined.body[1].x==4116)
+assert(joined.id==4 and joined.pointCount==34 and joined.body[1].x==4116)
+local remaining=g.snakes[2]==joined and g.snakes[3] or g.snakes[2]
+assert(remaining.id==3)
 print("late join starts at the new head passed")
 
 -- Variable 50-150 ms arrival intervals at several display refresh rates.

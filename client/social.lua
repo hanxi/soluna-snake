@@ -106,7 +106,8 @@ local function layout(g,w,h)
     for rank,id in ipairs(g.ranks) do
         if rank<=count or id==g.id then rows[#rows+1]=rank end
     end
-    local width=full and math.min(416,w/2-56) or 300
+    -- Leave the center clear even with the tongue fully extended.
+    local width=full and math.min(416,w/2-74) or 300
     width=math.floor(width)
     -- Leave room for the card shadow even in a full landscape room.
     local row=full and math.min(46,math.floor((h-224)/#rows)) or 40
@@ -151,8 +152,9 @@ function M.tags(batch,g,head,cx,cy)
     for i=2,#g.snakes do
         local s=g.snakes[i]
         local p=s.body[1]
-        if s.name and math.abs(p.x-head.x)<cx+100 and math.abs(p.y-head.y)<cy+50 then
-            local x,y=p.x-160,p.y-65
+        -- Leave room for an upward-facing snake's extended tongue.
+        if s.name and math.abs(p.x-head.x)<cx+100 and math.abs(p.y-head.y)<cy+76 then
+            local x,y=p.x-160,p.y-76
             local faint=false
             for _,q in ipairs(shown) do
                 if math.abs(p.x-q.x)<150 and math.abs(p.y-q.y)<32 then faint=true break end

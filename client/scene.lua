@@ -7,7 +7,7 @@ local function delta(d,size) return (d+size/2)%size-size/2 end
 local history=36
 function scene.append(g,s,localPlayer)
     local old=g.trails[s.id]
-    local trail=old or {body={},view={body={}},id=s.id}
+    local trail=old or {body={},view={body={},id=s.id},id=s.id}
     local body=trail.body
     local added=#s.points//4
     -- A newly spawned snake has no earlier head positions to play back.

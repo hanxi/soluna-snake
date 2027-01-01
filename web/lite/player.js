@@ -41,6 +41,17 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
       surface(path,image.width,image.height).drawImage(image,0,0)
     } finally { URL.revokeObjectURL(url) }
   }))
+  // The vector originals were rasterized at 3x for the large title art.
+  // Prefilter them once for small heads and markings. Bilinear sampling
+  // from the full image would lose the eye glints on a phone.
+  const small=Object.create(null)
+  for (const key of ["face","blink","tongue","scarf","lagoon","spots"]) {
+    const path="art/"+key+".png",source=images[path]
+    const target=surface("small/"+key,source.width/3,source.height/3)
+    target.imageSmoothingQuality="high"
+    target.drawImage(source,0,0,target.canvas.width,target.canvas.height)
+    small[path]=target.canvas
+  }
   let audio
   function unlock() {
     try {
@@ -91,8 +102,10 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
       target.putImageData(data,0,0)
     },
     trail(points,id) {
-      // Keep the outline and brightest highlight even at half resolution.
-      drawTrail(ctx,points,skins[id],quality===.5 ? 2 : 1)
+      // Reduce other snakes first, retaining the rim and the highlight.
+      const light=quality<1 && id!==1
+      const shade=pacing.mode==="menu" ? softShadows : light ? lightShadows : shadows
+      drawTrail(ctx,points,skins[id],light || quality===.5 ? 2 : 1,shade)
     },
     layer(push,k,angle,x,y) {
       if (!push) return ctx.restore()
@@ -104,7 +117,8 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     sprite(key,x,y,k) {
       const img=images[key]
       const w=img.width*k,h=img.height*k
-      ctx.drawImage(img,x-w/2,y-h/2,w,h)
+      const source=useSmall && pacing.mode!=="menu" && small[key] || img
+      ctx.drawImage(source,x-w/2,y-h/2,w,h)
     },
     panel(x,y,w,h,viewW,viewH,tick) {
       if (x===undefined) {
@@ -169,11 +183,12 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
   }
   // Keep logical coordinates fixed while reducing the backing store on
   // consistently slow frames. A resize must not move a held thumbstick.
-  let width,height,cssW,cssH,quality=1,chooseScale
+  let width,height,cssW,cssH,quality=1,chooseScale,useSmall
   function resolution(k) {
     quality=k
     canvas.width=Math.max(1,Math.round(width*k))
     canvas.height=Math.max(1,Math.round(height*k))
+    useSmall=Math.min(canvas.width,canvas.height)<=800
     // At the lowest setting an integer enlargement can copy whole pixels.
     // Fractional enlargements still need filtering to avoid uneven edges.
     const zoom=cssW*(globalThis.devicePixelRatio||1)/canvas.width
@@ -278,23 +293,40 @@ export function adaptiveScale(width,height) {
   }
 }
 
-// Sweep each pearl layer along the centerline, with round caps and a
-// tapered tail. Split at gaps left by viewport culling or a wrapped map.
 const shadows=["#34486d0c","#34486d16","#34486d1e"]
+const lightShadows=["#34486d12","#34486d29"]
+const softShadows=[2,4,5,7,9,10,12,14].map(alpha=>"rgba(52,72,109,"+alpha/255+")")
 let normals=new Float32Array(0)
-function drawTrail(ctx,p,colors,stride) {
+
+// Fit a chord to no more than eight steps. Bound both center and radius
+// error at each skipped point so the neck, meal and taper keep their shape.
+function nextPoint(p,a,end,tolerance) {
+  for (let n=Math.min(8,(end-a)/3);n>1;n>>=1) {
+    const b=a+3*n
+    const dx=(p[b]-p[a])/n,dy=(p[b+1]-p[a+1])/n,dr=(p[b+2]-p[a+2])/n
+    let j=1
+    for (;j<n;j++) {
+      const k=a+3*j
+      const error=Math.abs(p[k]-p[a]-dx*j)+Math.abs(p[k+1]-p[a+1]-dy*j)+Math.abs(p[k+2]-p[a+2]-dr*j)
+      if (error>tolerance) break
+    }
+    if (j===n) return b
+  }
+  return a+3
+}
+
+// Sweep each layer along the centerline, splitting at gaps left by
+// viewport culling or a wrapped map. Each run gets its own round caps.
+export function drawTrail(ctx,p,colors,stride=1,shade=shadows) {
   if (normals.length<p.length) normals=new Float32Array(p.length*2)
   let start=0
   while (start<p.length) {
     let end=start
     while (end+3<p.length && Math.abs(p[end+3]-p[end])<12 && Math.abs(p[end+4]-p[end+1])<12) end+=3
     let count=0
-    for (let i=start;i<=end;i+=3) {
+    const tolerance=shade===softShadows ? .1 : .42
+    for (let i=start;i<=end;i=nextPoint(p,i,end,tolerance)) {
       const a=Math.max(start,i-3),b=Math.min(end,i+3)
-      // In the uniform middle, omit alternate samples that lie within
-      // a quarter pixel of the chord. Keep both caps and tight turns.
-      if (i>start && i<end && i%6 && p[i+2]===20 && p[a+2]===20 && p[b+2]===20 &&
-          Math.abs(p[a]+p[b]-2*p[i])+Math.abs(p[a+1]+p[b+1]-2*p[i+1])<.5) continue
       const x=p[b]-p[a],y=p[b+1]-p[a+1]
       const length=Math.sqrt(x*x+y*y)||1
       normals[count++]=y/length
@@ -305,11 +337,12 @@ function drawTrail(ctx,p,colors,stride) {
     const last=Math.atan2(normals[count-2],normals[count-3])
     // Fade the cast shadow outwards with the same contours. This avoids
     // hundreds of overlapping, scaled, translucent bitmaps on long snakes.
-    for (let j=-shadows.length;j<colors.length;j+=(j<0 ? 1 : stride)) {
-      const k=j/(colors.length-1)
-      const scale=j<0 ? .69-.205*j : 1-.67*k
+    for (let j=-shade.length;j<colors.length;j+=(j<0 ? 1 : stride)) {
+      const t=j/(colors.length-1)
+      const k=t*(.5+.5*t)
+      const scale=j<0 ? .69-.615*j/shade.length : 1-.67*k
       const ox=j<0 ? -.215 : .26*k,oy=j<0 ? -.265 : .44*k
-      ctx.fillStyle=j<0 ? shadows[j+shadows.length] : colors[j]
+      ctx.fillStyle=j<0 ? shade[j+shade.length] : colors[j]
       ctx.beginPath()
       for (let n=0;n<count;n+=3) {
         const i=normals[n+2],r=p[i+2]

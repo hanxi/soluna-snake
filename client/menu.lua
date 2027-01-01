@@ -24,7 +24,7 @@ local function ribbon(batch,snake,id,x,y,scale,angle,phase)
     for i=1,92 do
         local p=s.body[i] or {}
         p.x=74-i*1.98
-        p.y=18*math.sin((i-1)*.056+phase)
+        p.y=21*math.sin((i-1)*.065+phase)
         s.body[i]=p
     end
     local a,b=s.body[1],s.body[2]
@@ -37,7 +37,7 @@ end
 
 local fruit={
     {-265,-260,.85},{-292,-58,1.15},{238,-122,.8},{276,130,1.25},
-    {-257,198,.82},{-108,347,.95},{258,310,.7},{22,-345,.7},
+    {-257,198,.82},{-108,347,.95},{233,284,.7},{-18,-344,.7},
 }
 
 function M.draw(batch,draw,snake,w,h,t,online,failed,pressed,scale)
@@ -48,17 +48,17 @@ function M.draw(batch,draw,snake,w,h,t,online,failed,pressed,scale)
         for j=-math.floor(y/88),math.floor(y/88) do draw("dot",i*88,j*88) end
     end
     local narrow=math.max(0,math.min(1,(550-x)/120))
-    ribbon(batch,snake,3,-x+12-36*narrow,y*.57+165*narrow,2.45,-1.05,1.7+.4*math.sin(t))
-    ribbon(batch,snake,4,x-8+48*narrow,-y*.60-180*narrow,2.65,2.18,1.9+.4*math.sin(t+.9))
+    ribbon(batch,snake,3,-x+12-51*narrow,y*.57+176*narrow,2.45-.5*narrow,-1.05,1.7+.4*math.sin(t))
+    ribbon(batch,snake,4,x-8+57*narrow,-y*.60-182*narrow,2.65-.55*narrow,2.18,1.9+.4*math.sin(t+.9))
     for i,p in ipairs(fruit) do
         draw("fruitShade",p[1],p[2],p[3])
         draw("fruit",p[1],p[2]-4+3*math.sin(t*1.6+i),p[3])
     end
     batch:layer(1,0,online and -54 or 0)
-    local wave=.24*math.sin(t*1.8)
-    ribbon(batch,snake,1,-35,-222,1.72,-.1,wave)
-    draw("fruitShade",168,-236,1.7)
-    draw("fruit",168,-244+wave*12,1.7)
+    local wave=.31*math.sin(t*1.8)
+    ribbon(batch,snake,1,-46,-233,1.72,-.07,wave)
+    draw("fruitShade",181,-246,1.7)
+    draw("fruit",181,-254+wave*12,1.7)
     draw("wordmark",0,-68,.5)
     batch:layer()
     if online then online.field(batch,draw,t,k*scale,w*scale/2,h*scale/2) end

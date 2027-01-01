@@ -1,6 +1,6 @@
 // Simulate browser refreshes deterministically, including a high-refresh phone.
 import assert from "node:assert/strict"
-import {adaptiveScale} from "../web/lite/player.js"
+import {adaptiveScale,drawTrail} from "../web/lite/player.js"
 
 globalThis.window=new EventTarget()
 globalThis.document=new EventTarget()
@@ -116,3 +116,31 @@ assert.equal(large("menu",100),1)
 assert.equal(sample(adaptiveScale(1280,720),25,120),.7)
 assert.equal(sample(adaptiveScale(390,844),25,120),1)
 console.log("sustained slow frames, stable resolution and reset passed")
+
+// Exercise the Canvas geometry without a browser. Inspect the outer layer
+// before the highlight, since its radii are exactly the input radii.
+function outlines(points) {
+  const paths=[]
+  const ctx={
+    beginPath() { this.lines=[]; this.caps=[] },
+    lineTo(x,y) { this.lines.push([x,y]) },
+    arc(x,y,r) { this.caps.push([x,y,r]) },
+    fill() { if (this.fillStyle==="rim") paths.push({lines:this.lines,caps:this.caps}) }
+  }
+  drawTrail(ctx,Float32Array.from(points.flat()),["rim","light"])
+  return paths
+}
+const straight=Array.from({length:33},(_,i)=>[4*i,0,20])
+const [line]=outlines(straight)
+assert.ok(line.lines.length<straight.length)
+assert.deepEqual(line.caps,[[128,0,20],[0,0,20]])
+const bent=straight.map(p=>p.slice())
+bent[5][1]=1
+bent[13][2]=26
+bent[32][2]=5
+const [curve,point]=outlines([...bent,[400,50,25]])
+assert.deepEqual(curve.caps,[[128,0,5],[0,0,20]])
+assert.ok(curve.lines.some(([x,y])=>x===20 && y===-19))
+assert.ok(curve.lines.some(([x,y])=>x===52 && y===-26))
+assert.deepEqual(point.caps,[[400,50,25],[400,50,25]])
+console.log("trail simplification, bends, meal, taper and disconnected caps passed")

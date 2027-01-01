@@ -72,7 +72,7 @@
 
 Linux 需要 git、C 编译器、make、autoconf、curl。指定一个全新的临时构建目录，在根目录运行 `RUNNER_TEMP="$BUILD_DIR" bash tools/test-online.sh`。脚本下载固定版本依赖并在回环地址启动测试服，退出时停止进程。PORT 默认 18286。
 
-AI 转弯半径和跨边界寻食可用 `lua tests/foraging.lua` 验证。单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。不同刷新率下的网络抖动、视口裁剪、积压与重连用 `lua tests/network.lua` 验证。用 Node.js 22.17 或更新版本执行 `node tests/frames.mjs`，检查帧率调度、暂停和后台恢复。昵称和排序测试用 `lua tests/ranking.lua`，菜单测试用 `lua tests/menu.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
+AI 转弯半径和跨边界寻食可用 `lua tests/foraging.lua` 验证。单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。不同刷新率下的网络抖动、视口裁剪、积压与重连用 `lua tests/network.lua` 验证。用 Node.js 22.17 或更新版本执行 `node tests/frames.mjs`，检查帧率调度、暂停、后台恢复和蛇身轮廓。昵称和排序测试用 `lua tests/ranking.lua`，菜单测试用 `lua tests/menu.lua`，花纹位置和蛇头朝向用 `lua tests/appearance.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
 
 构建 Web 另需 Emscripten 4.0.17、Lua 5.4、LPeg 和 zip。设置 RUNNER_TEMP、GITHUB_SHA、SNAKE_WS 后执行 `bash .github/web.sh`，产物位于 RUNNER_TEMP/game。本地 HTTP 页面可连接 ws://127.0.0.1:8080/ws/v2，需将服务端 WEB_ORIGIN 设为页面的完整来源。HTTPS 页面使用 WSS。
 
@@ -85,7 +85,7 @@ Soluna 多线程版需要 WebGPU、跨源隔离和共享内存（`SharedArrayBuf
 
 两版共用[帧率调度](../web/frames.js)。以触控为主的设备对局上限为 60 帧/秒，桌面上限为 120 帧/秒，实际帧率取决于屏幕刷新率和设备性能。菜单上限为 20 帧/秒，联机等待、阵亡或重连时上限为 30 帧/秒。单机暂停画面稳定后停止连续绘制，输入或窗口变化会唤醒。网页进入后台后停止绘制并暂停音频，联机房间仍会继续模拟。
 
-浏览器会根据视口限制实际渲染像素数。触屏兼容版按页面的 CSS 像素尺寸绘制游戏，排行榜用单独的高清画布，随快照和布局变化更新。兼容版在大画布持续掉帧时会分级降低渲染分辨率，保持视野和触控坐标不变。最低档会减少蛇身渐变层数，整倍放大时边缘可能略有锯齿。返回菜单或调整窗口后会重新计算分辨率。
+浏览器会根据视口限制实际渲染像素数。触屏兼容版按页面的 CSS 像素尺寸绘制游戏，排行榜用单独的高清画布，随快照和布局变化更新。兼容版在大画布持续掉帧时会分级降低渲染分辨率，保持视野和触控坐标不变。降档时优先减少其他蛇的渐变层数，最低档也会简化白蛇的渐变。整倍放大时边缘可能略有锯齿。返回菜单或调整窗口后会重新计算分辨率。
 
 [兼容版构建脚本](../tools/lite.sh) 使用与 Soluna 相同版本的 Lua，把游戏脚本和贴图嵌入 lite.wasm。联机包同时链接 soluna-net 的浏览器桥和 sproto。两版共用昵称存储、游戏规则、房间和协议。兼容版使用系统字体。请用 [Web 构建脚本](../.github/web.sh) 生成并部署完整的 game 目录，保留 frames.js、player.js、lite.js、lite.wasm、LICENSE.lua 及原有文件。
 
