@@ -34,15 +34,23 @@ function M.draw(batch,draw,g,w,h)
         if u then draw(icon,u,v,scale) end
     end
     for _,f in pairs(g.items or g.food) do
-        if f.tier>=3 and (g.dead or not f.hideUntil or f.hideUntil<=g.presentationTime) then mark(f,"morsel",f.tier==4 and .28 or .18) end
+        if f.tier>=3 then mark(f,"morsel",f.tier==4 and .28 or .18) end
     end
     for id,s in pairs(g.trails or g.snakes) do
         local me=s==g.player or id==g.life
-        local n=g.trails and s.length or #s.body
+        -- Keep offscreen tails on the globe, but sample the same moment
+        -- as the viewport and use its interpolated head.
+        if me then s=g.player end
+        local offset=s.displayOffset or 0
+        local n=s.view and s.view.pointCount or #s.body
+        local function point(i)
+            if i==1 and s.view then return s.view.body[1] end
+            return s.body[math.max(1,i+offset)]
+        end
         local icon,scale=me and "pointer" or "enemy",me and .065 or .10
-        for i=1,n,14 do mark(s.body[i],icon,scale) end
-        if (n-1)%14~=0 then mark(s.body[n],icon,scale) end
-        if not me then mark(s.body[1],"enemy",.26) end
+        for i=1,n,14 do mark(point(i),icon,scale) end
+        if (n-1)%14~=0 then mark(point(n),icon,scale) end
+        if not me then mark(point(1),"enemy",.26) end
     end
     batch:layer(1,math.atan(g.player.dy,g.player.dx),0,0)
     draw("pointer",0,0,.34)

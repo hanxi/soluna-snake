@@ -73,3 +73,10 @@ retry.update(.01)
 assert(retry.request("recharge",103))
 assert(not lobby.act("classic"))
 print("matchmaking while the leaderboard is loading and purchase guard passed")
+
+-- A stale lobby response can arrive after a match has credited a reward.
+retry.profile={id=first.id,coins=125,revision=9,name="New"}
+events[1]={action="profile",profile={id=first.id,coins=100,revision=8,name="Old"}}
+retry.update(.01)
+assert(retry.profile.coins==125 and require("client.social").name=="New")
+print("older lobby profile cannot overwrite match state")

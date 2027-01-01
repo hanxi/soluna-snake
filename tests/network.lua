@@ -171,27 +171,183 @@ g.update(.26)
 assert(g.error=="RESUME_EXPIRED" and sent[#sent].join.resume=="expired")
 print("expired dead seat returns to lobby passed")
 
--- Cross the seam while a pickup confirmation is in flight.
+-- A delayed pickup across the seam must produce just one visible change.
 g=join()
-assert(not g.food[1].hidden)
-g.update(.12)
-assert(g.food[1].hidden and g.items[1] and g.score==0)
-for tick=6,18,6 do
-    send(packet(tick,tick-6))
-    g.update(.1)
+for frame=1,30 do
+    g.update(1/60)
+    assert(#g.food==1 and not g.food[1].hidden and g.score==0)
 end
-assert(not g.food[1].hidden and g.score==0)
-local eaten=packet(24,18)
+local eaten=packet(30,0)
 eaten.state.eaten={1}
 eaten.state.score=10
 send(eaten)
-g.update(0)
+assert(g.update(0)=="bite")
 assert(#g.food==0 and not g.items[1] and g.score==10)
-print("predicted bite, rollback and server confirmation passed")
+print("delayed pickup removed once with score confirmation")
 
+-- Local overlap alone cannot decide a close miss or a contested pickup.
 g=join()
+for tick=6,30,6 do
+    send(packet(tick,tick-6))
+    g.update(.1)
+    assert(#g.food==1 and not g.food[1].hidden and g.score==0)
+end
+local contested=packet(36,30)
+contested.state.eaten={1}
+send(contested)
+assert(g.update(0)==nil and #g.food==0 and g.score==0)
+print("unconfirmed contact and rival pickup passed")
+
+-- A speed change halfway through a snapshot must not move the displayed
+-- opponent backwards or skip half a packet. Each tick contributes 1 or 2 points.
+g=join()
+local moved=0
+for tick=6,120,6 do
+    local msg=packet(tick,tick-6)
+    local s=msg.state.snakes[2]
+    s.boost=tick%12==6
+    local points={}
+    for i=1,9 do
+        moved=moved+1
+        points[i]=string.pack(">I2I2",(3996+4*moved)%4000*16,100*16)
+    end
+    s.points=table.concat(points)
+    send(msg)
+    for frame=1,6 do
+        g.update(1/60)
+        local x=g.trails[2].view.body[1].x
+        assert(math.abs(x-(3996+4*(moved-9)+6*frame))<.01,x)
+    end
+end
+print("mixed boost snapshots across seam passed")
+
+-- A short outage can leave prediction far off course even before timeout.
+g=join()
+g.steer(-1,0)
+for i=1,54 do g.update(1/60) end
+send(packet(54))
+g.update(0)
+assert(math.abs(g.camera.x-g.trails[1].body[1].x)<1)
+print("large prediction error corrected on recovery")
+
+-- Releasing Shift or losing focus during reconnect cancels acceleration.
+g=join()
+g.speed(true)
+g.update(.05)
+g.update(5.1)
+assert(g.state=="connecting" and g.boost)
+g.speed(false)
+send{welcome={player=1,width=4000,height=4000}}
+send(packet(330))
+g.update(.26)
+assert(g.state=="run" and not g.boost and sent[#sent].input.boost==false)
+print("boost release during reconnect passed")
+
+-- Two queued packets cover six normal ticks and six boosted ticks.
+-- Consuming the backlog should start at the original head.
+g=join()
+send(packet(6,0))
+local fast=packet(12,6)
+local other=fast.state.snakes[2]
+other.boost=true
+other.points=packet(18,6).state.snakes[2].points
+send(fast)
+g.update(0)
+assert(g.trails[2].view.body[1].x==3996)
+g.update(.05)
+assert(math.abs(g.trails[2].view.body[1].x-(3996+3*1.3*4))<.01)
+print("queued normal and boosted movement passed")
+
+-- The gateway ignores a second resync request within one second.
+g=join()
+send(packet(12,6))
+g.update(0)
+assert(sent[#sent].resync==0)
+send(packet(12))
+g.update(.05)
+send(packet(24,18))
+g.update(.05)
+local requests=#sent
+g.update(1.1)
+assert(#sent==requests+1 and sent[#sent].resync==12)
+send(packet(90))
+g.update(0)
+assert(g.tick==90 and not g.resync)
+print("rate-limited resync retries without reconnecting")
+
+-- A freeze can start and end in a backlog, clearing boost on the server.
+g=join()
+g.speed(true)
+g.update(.05)
+local stopped=packet(6,0)
+stopped.state.ack=1
+stopped.state.snakes[1].boost=false
+send(stopped)
+g.update(.05)
+assert(not g.boost)
+g.speed(true)
+g.update(.06)
+assert(sent[#sent].input.seq==2 and sent[#sent].input.boost)
+print("acknowledged speed correction passed")
+
+-- The minimap uses the same playback position as the world view.
+g=join()
+send(packet(6,0))
+g.update(0)
+local globe=require "client.globe"
+local expected=globe.project(g.trails[2].view.body[1].x,100,g.camera,g.width)
+local marked
+globe.draw({layer=function() end},function(icon,x,_,scale)
+    if icon=="enemy" and scale==.26 then marked=x end
+end,g,800,800)
+assert(marked and math.abs(marked-expected)<.001)
+print("minimap and displayed head agree across seam")
+
+-- A settlement receipt can be older than a purchase on the lobby socket.
+local wallet={profile={id=1,revision=8,coins=200}}
+g=start("test",{pencode=identity,pdecode=identity},nil,"Test",{account=wallet})
+send{result={summary={reward=20},profile={id=1,revision=7,coins=100}}}
+g.update(0)
+assert(g.result.reward==20 and wallet.profile.coins==200)
+print("late settlement preserves newer balance")
+
+-- A revival receipt does not yet mean the new life is visible.
+g=join()
+send{state={tick=6,life=1,score=0,ack=0,dead=true}}
+g.update(0)
+g.toggle()
+local n=#sent
+send{profile={coins=90}}
+g.update(.01)
+g.finish()
+assert(#sent==n and g.waiting)
+local alive=packet(12)
+alive.state.life=2
+send(alive)
+g.update(0)
+assert(not g.waiting and not g.dead and g.player.id==2)
+print("revival waits for new life")
+
+-- Takeoff pins the camera and repeat taps cannot trigger a blind airstrike.
+g=join()
+g.role,g.stats.uses=11,1
+g.update(.08)
+g.cast()
+assert(sent[#sent].cast.orbit==false)
+local flying=packet(6,0)
+flying.state.orbit,flying.state.uses="",1
+send(flying)
 g.update(.1)
-assert(g.food[1].hidden)
-g.update(.35)
-assert(g.tick==0 and not g.food[1].hidden and g.score==0)
-print("unconfirmed bites expire even when snapshots stall")
+assert(g.camera.x==g.trails[1].body[1].x and not g.player.previousTail)
+g.cast()
+assert(sent[#sent].cast.orbit==true)
+print("flight phase and camera passed")
+
+-- A requested full snapshot also restores the predicted head immediately.
+g=join()
+send(packet(18,12))
+g.update(0)
+send(packet(36))
+g.update(0)
+assert(g.camera.x==g.trails[1].body[1].x)
+print("full recovery restores local position")

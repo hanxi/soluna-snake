@@ -86,6 +86,8 @@ end
 function World:cast(id,request)
     local p=self.players[id]
     if not p or not p.snake or p.snake.cause or request.life~=p.life then return "LIFE" end
+    -- Repeated takeoff taps before the flight snapshot are still takeoffs.
+    if p.role==11 and request.orbit~=nil and request.orbit~=(p.snake.flying==true) then return end
     return combat.cast(self,p.snake,request,p.view)
 end
 

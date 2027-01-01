@@ -1,7 +1,9 @@
 local net=require "net"
+local updateProfile=require "client.profile"
 local rules=require "shared.rules"
 local scene=require "client.scene"
 local tau=2*math.pi
+local predictionWindow=.6
 local function delta(d,size) return (d+size/2)%size-size/2 end
 
 -- An input can span several world ticks. Replay its duration, not one
@@ -12,7 +14,7 @@ local function estimate(g,me,clock)
     local first=g.pending[1]
     if not first then return x,y end
     local s={dx=me.dx,dy=me.dy}
-    local steps=math.min(36,math.floor((clock-first.sent)*60+.5))
+    local steps=math.min(predictionWindow*60,math.floor((clock-first.sent)*60+.5))
     local index=1
     for i=steps,1,-1 do
         local time=clock-i/60
@@ -31,22 +33,26 @@ end
 local function reconcile(g,me,clock)
     local player=g.player
     local x,y=0,0
-    if player.id~=me.id or g.age>1 or me.jump~=player.jump or (me.frozen>0)~=((player.frozen or 0)>0) then
+    local flying=g.stats.orbit~=nil
+    if g.realign or player.id~=me.id or g.age>=predictionWindow or me.jump~=player.jump
+            or flying~=player.flying or (me.frozen>0)~=((player.frozen or 0)>0) then
         local head=me.body[1]
+        -- Inputs still awaiting acknowledgement must not replay the outage.
+        for _,input in ipairs(g.pending) do input.sent=clock end
         player={id=me.id,dx=me.dx,dy=me.dy,body={}}
         local prev=head
         for i,p in ipairs(me.body) do
             prev={x=prev.x+delta(p.x-prev.x,g.width),y=prev.y+delta(p.y-prev.y,g.height)}
             player.body[i]=prev
         end
-        g.player,g.accumulator=player,0
+        g.player,g.accumulator,g.realign=player,0,nil
     else
         local px,py=estimate(g,me,clock)
         x=delta(px-player.body[1].x,g.width)
         y=delta(py-player.body[1].y,g.height)
     end
     player.errorX,player.errorY=x,y
-    player.length=#me.body
+    player.length,player.flying=#me.body,flying
     player.role,player.boost,player.jump=me.role,me.boost,me.jump
     player.shield,player.passive,player.immune,player.frozen=me.shield,me.passive,me.immune,me.frozen
     if player.frozen>0 then
@@ -60,7 +66,7 @@ local function advance(g,dt)
     if g.dead or not p.id then return end
     if p.frozen>0 or (g.stats and g.stats.orbit) then g.camera=p.body[1] return end
     -- Coast through late packets, but stop predicting during a disconnect.
-    g.accumulator=g.accumulator+math.min(dt,math.max(0,.6-g.age))
+    g.accumulator=g.accumulator+math.min(dt,math.max(0,predictionWindow-g.age))
     while g.accumulator>=1/60 do
         g.accumulator=g.accumulator-1/60
         p.target=g.target
@@ -80,18 +86,28 @@ local function advance(g,dt)
     g.camera=p.body[1]
 end
 
+local function requestSnapshot(g)
+    -- Leave a margin over the gateway's one-second rate limit.
+    g.resync=g.presentationTime+1.1
+    g.send{resync=g.tick or 0}
+end
+
 local function apply(g,state)
     if state.base and (g.resync or state.base~=g.tick) then
-        if not g.resync then g.send{resync=g.tick or 0} g.resync=true end
+        if not g.resync then requestSnapshot(g) end
         return
     end
-    if not state.base then g.trails,g.items,g.resync={},{},nil end
+    if not state.base then
+        if g.resync then g.realign=true end
+        g.trails,g.items,g.resync={},{},nil
+    end
     local trails,items=g.trails,g.items
     for _,id in ipairs(state.removed or {}) do trails[id]=nil end
     for _,id in ipairs(state.eaten or {}) do items[id]=nil end
     for _,f in ipairs(state.food or {}) do items[f.id]={x=f.x/g.units,y=f.y/g.units,tier=f.tier} end
+    local ticks=state.base and state.tick-state.base or 0
     for _,s in ipairs(state.snakes or {}) do
-        trails[s.id]=scene.append(g,s,s.id==state.life)
+        trails[s.id]=scene.append(g,s,s.id==state.life,ticks)
     end
     g.shots=state.shots or {}
     for _,b in ipairs(g.shots) do
@@ -110,15 +126,17 @@ local function apply(g,state)
     if g.life~=state.life then
         g.pending,g.target,g.sentAngle,g.player.id={},nil,nil,nil
         g.boost,g.sentBoost,g.aim,g.waiting=false,false,false,nil
+        g.explosionAt=nil
     end
-    scene.snapshot(g,state)
+    scene.snapshot(g,state,g.age>=predictionWindow)
     g.life,g.tick=state.life,state.tick
-    if g.stats.orbit and state.uses==0 and not state.dead then
+    if g.stats.life==state.life and g.stats.orbit and state.uses==0 and not state.dead then
         g.explosionAt=g.presentationTime or 0
         g.event="burst"
     end
     g.stats=state
     g.state=state.dead and "over" or "run"
+    if state.dead then g.boost,g.aim=false,false end
     if state.dead and not g.dead then g.event="burst"
     elseif state.score>g.score and state.base then g.event="bite" end
     g.dead,g.score,g.best=state.dead,state.score,math.max(g.best,state.score)
@@ -143,7 +161,7 @@ return function(endpoint,codec,ca,name,opts)
     local function lost(reason)
         if g.closed or g.result then return end
         if conn then conn:close() conn=nil end
-        g.state="connecting"
+        g.state,g.realign="connecting",true
         attempts=attempts+1
         if attempts>5 then g.error=reason or "timeout" end
         retry=clock+math.min(2,.125*2^attempts)
@@ -175,14 +193,14 @@ return function(endpoint,codec,ca,name,opts)
                         received,last,attempts=true,clock,0
                     end
                 elseif msg.result then
-                    if opts.account and msg.result.profile then opts.account.profile=msg.result.profile end
+                    updateProfile(opts.account,msg.result.profile)
                     -- A resumed settlement has no state packet before the receipt.
                     g.state,g.dead="over",true
                     g.result,g.waiting=msg.result.summary,nil
                     g.close()
                 elseif msg.profile then
-                    if opts.account then opts.account.profile=msg.profile end
-                    g.waiting=nil
+                    -- The debit can arrive before the new life snapshot.
+                    updateProfile(opts.account,msg.profile)
                 elseif msg.notice then
                     g.notice,g.waiting=msg.notice,nil
                 elseif msg.error then
@@ -217,10 +235,17 @@ return function(endpoint,codec,ca,name,opts)
         -- newest head. A backlog must not reset the camera to its oldest packet.
         if received then
             local me=g.trails[g.life]
-            if me then reconcile(g,me,clock) end
+            if me then
+                reconcile(g,me,clock)
+                -- Never overwrite a newer local press with an older snapshot.
+                if not dirty and not g.pending[1] and me.boost~=nil then
+                    g.boost,g.sentBoost=me.boost,me.boost
+                end
+            end
             g.age=0
         end
         if conn and clock-last>5 then lost("timeout") end
+        if conn and g.state~="connecting" and g.resync and clock>=g.resync then requestSnapshot(g) end
         -- Resizing a desktop window can emit hundreds of events per second.
         if viewDirty and conn and g.state~="connecting" and clock>=nextView then
             g.send{viewport={halfWidth=math.ceil(g.halfWidth),halfHeight=math.ceil(g.halfHeight)}}
@@ -254,6 +279,7 @@ return function(endpoint,codec,ca,name,opts)
         end
     end
     function g.speed(on)
+        if g.state=="connecting" and not on then g.boost=false return end
         if g.state~="run" or g.player.frozen>0 then return end
         g.boost=on
         g.target=g.target or math.atan(g.player.dy,g.player.dx)
@@ -270,7 +296,9 @@ return function(endpoint,codec,ca,name,opts)
             x=math.floor(g.camera.x+x+.5)%g.width
             y=math.floor(g.camera.y+y+.5)%g.height
         end
-        g.send{cast={life=g.life,x=x,y=y}}
+        local cast={life=g.life,x=x,y=y}
+        if g.role==11 then cast.orbit=g.stats.orbit~=nil end
+        g.send{cast=cast}
     end
     function g.toggle()
         if g.state=="over" and not g.closed and not g.waiting then

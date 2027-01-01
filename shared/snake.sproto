@@ -17,6 +17,7 @@
     life 0 : integer
     x 1 : integer
     y 2 : integer
+    orbit 3 : boolean
 }
 .View {
     halfWidth 0 : integer
@@ -53,6 +54,7 @@
     best 7 : integer
     classic 8 : integer
     battle 9 : integer
+    revision 10 : integer
 }
 .Role {
     id 0 : integer

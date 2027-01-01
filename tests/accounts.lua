@@ -55,7 +55,8 @@ local function request(action,value,order,name,mode)
     return r
 end
 assert(request("rename",nil,nil,"bad name").error=="BAD_NAME")
-assert(request("rename",nil,nil,"火龙勇士").profile.name=="火龙勇士")
+local renamed=request("rename",nil,nil,"火龙勇士").profile
+assert(renamed.name=="火龙勇士" and renamed.revision>a.profile.revision)
 assert(request("equip",4).error=="LOCKED")
 assert(request("buy",4).error=="FUNDS")
 assert(request("buy",#a.roles+1).error=="PRODUCT")
@@ -138,9 +139,12 @@ c,w=game("trial",10)
 assert(w.role==10 and c.state.uses==-1)
 send(c,{leave=true}) close(c)
 c,w=game("trial",11)
-send(c,{cast={life=c.state.life}})
+for _=1,2 do send(c,{cast={life=c.state.life,orbit=false}}) end
 wait(function() return c.state.orbit end)
-send(c,{cast={life=c.state.life}})
+local airborne=c.state.tick
+wait(function() return c.state.tick>airborne end)
+assert(c.state.orbit and c.state.uses==1)
+send(c,{cast={life=c.state.life,orbit=true}})
 wait(function() return not c.state.orbit and c.state.uses==0 end)
 send(c,{leave=true}) close(c)
 close(lobby)

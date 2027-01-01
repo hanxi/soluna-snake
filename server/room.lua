@@ -52,7 +52,7 @@ local function broadcast()
         if c.online then
             local p=world.players[id]
             local state,baseline=world:snapshot(c.baseline,p,grid)
-            if not c.baseline or changed or (grid and scoresChanged) then state.players=roster end
+            if not c.baseline or changed or scoresChanged then state.players=roster end
             if not c.baseline or changed or reordered then state.ranks=order end
             c.baseline=baseline
             for k,v in pairs(stats(p)) do state[k]=v end

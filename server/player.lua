@@ -11,7 +11,7 @@ local function profile(e)
     for id in ipairs(catalog.roles) do
         if p.owned & bit(id)~=0 then owned[#owned+1]=id end
     end
-    return {id=p.rid,name=p.name,equipped=p.equipped,owned=owned,coins=p.coins,
+    return {id=p.rid,revision=p._version,name=p.name,equipped=p.equipped,owned=owned,coins=p.coins,
         games=p.games,kills=p.kills,best=math.max(p.classic,p.battle),classic=p.classic,battle=p.battle}
 end
 

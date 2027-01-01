@@ -5,17 +5,46 @@ local function delta(d,size) return (d+size/2)%size-size/2 end
 -- A point represents a simulation step. Retain a short tail of history so
 -- delayed playback can follow turns even when multiple packets arrive together.
 local history=36
-function scene.append(g,s,localPlayer)
+-- Convert playback time to distance using the samples actually received.
+-- A single snapshot can contain both normal and boosted movement.
+local function playbackOffset(s,ticks)
+    if s.frozen>0 then return 0 end
+    if ticks<=0 then return ticks*(s.boost and 2 or 1) end
+    local offset=0
+    for _,span in ipairs(s.spans) do
+        offset=offset+span.points*math.min(1,ticks/span.ticks)
+        ticks=ticks-span.ticks
+        if ticks<=0 or offset>=history then break end
+    end
+    return math.min(history,offset)
+end
+
+function scene.append(g,s,localPlayer,ticks)
     local old=g.trails[s.id]
     local trail=old or {body={},view={body={},id=s.id},id=s.id}
     local body=trail.body
     local added=#s.points//4
-    -- A newly spawned snake has no earlier head positions to play back.
-    trail.available=old and math.min(history,old.available+added) or 0
+    if not localPlayer then
+        if not old or s.jump~=old.jump or (s.frozen or 0)>0 then
+            trail.spans={}
+        elseif ticks>0 then
+            local spans=trail.spans
+            -- A full trail includes body points from before the interval.
+            local moved=s.fresh and math.min(added,ticks*(s.boost and 2 or 1)) or added
+            table.insert(spans,1,{ticks=ticks,points=moved})
+            local elapsed=0
+            for i,span in ipairs(spans) do
+                elapsed=elapsed+span.ticks
+                if elapsed>=history then
+                    for j=#spans,i+1,-1 do spans[j]=nil end
+                    break
+                end
+            end
+        end
+    end
     if s.fresh then
         body={}
         trail.body,trail.length=body,added
-        if old and s.jump~=old.jump then trail.available=0 end
     else
         assert(old,"missing trail")
         trail.length=math.min(trail.length+added,s.length2//2)
@@ -42,8 +71,8 @@ function scene.append(g,s,localPlayer)
     return trail
 end
 
-function scene.snapshot(g,state)
-    if not state.base or g.age>1 then
+function scene.snapshot(g,state,stale)
+    if not state.base or stale then
         g.remoteDelay,g.remoteStarted=0,false
     else
         g.remoteDelay=math.min(history,g.remoteDelay+state.tick-state.base)
@@ -67,7 +96,7 @@ local function food(g,camera)
         if math.abs(x)<g.halfWidth+guard+64 and math.abs(y)<g.halfHeight+guard+64 then
             n=n+1
             local p=list[n] or {}
-            p.x,p.y,p.tier,p.item=camera.x+x,camera.y+y,item.tier,item
+            p.x,p.y,p.tier=camera.x+x,camera.y+y,item.tier
             list[n]=p
         end
     end
@@ -115,21 +144,9 @@ local function remote(g,s,centerX,centerY,offset,t)
 end
 
 function scene.render(g,dt)
+    -- Only snapshots remove fruit. A predicted overlap can precede the
+    -- score update by several packets or miss on the server.
     food(g,g.camera)
-    -- The local head runs ahead of snapshots. Hide a predicted bite briefly,
-    -- keeping the authoritative item until the server confirms its removal.
-    local player=g.player
-    for _,f in ipairs(g.food) do
-        local item=f.item
-        local dx,dy=f.x-g.camera.x,f.y-g.camera.y
-        local touching=player.id and not g.dead and (player.frozen or 0)==0
-            and dx*dx+dy*dy<g.foodTypes[f.tier].reach2
-        if touching and not item.touching then
-            item.hideUntil=g.presentationTime+.3
-        end
-        item.touching=touching
-        f.hidden=not g.dead and (item.hideUntil or 0)>g.presentationTime
-    end
     -- Advance along the server's trail, not a straight line between packets.
     -- Keep a small jitter buffer and catch up gradually after a burst.
     if g.remoteStarted then
@@ -143,8 +160,9 @@ function scene.render(g,dt)
     snakes[1]=g.player
     for id,s in pairs(g.trails) do
         if id~=g.life then
-            local delay=s.frozen>0 and 0 or math.min(s.available,g.remoteDelay*(s.boost and 2 or 1))
+            local delay=playbackOffset(s,g.remoteDelay)
             local offset=math.floor(delay)
+            s.displayOffset=offset
             n=n+1
             snakes[n]=remote(g,s,x,y,offset,delay-offset)
         end

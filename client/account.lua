@@ -1,6 +1,7 @@
 -- Keep a lobby connection during matches. Only the bearer credential lives
 -- on disk. A pending purchase keeps its original request ID across reconnects.
 local net=require "net"
+local updateProfile=require "client.profile"
 
 return function(url,codec,ca,guest,save)
     local a={guest=guest}
@@ -36,13 +37,15 @@ return function(url,codec,ca,guest,save)
                 return disconnect()
             end
             a.error,a.ready,attempts=nil,true,0
-            a.profile,a.packs,a.roles,a.mock=reply.profile,reply.packs,reply.roles,reply.mock
+            updateProfile(a,reply.profile)
+            a.packs,a.roles,a.mock=reply.packs,reply.roles,reply.mock
             if a.pending then submit() end
         else
             a.pending=nil
-            if reply.profile then a.profile=reply.profile end
+            updateProfile(a,reply.profile)
             if reply.leaders then a.leaders,a.board=reply.leaders,reply.mode end
         end
+        if reply.profile then reply.profile=a.profile end
         if a.onreply then a.onreply(reply) end
     end
     local function connect()

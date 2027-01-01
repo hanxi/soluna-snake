@@ -559,7 +559,7 @@ function cb.frame()
         for y=math.floor((h.y-cy)/88)*88,h.y+cy,88 do draw("dot",x,y) end
     end
     for _,f in ipairs(g.food) do
-        if not f.hidden and visible(f,h) then
+        if visible(f,h) then
             local size=g.foodTypes[f.tier].scale
             local pulse=f.tier==4 and math.sin(now*3.5+f.x*.03) or 0
             if args.food then
