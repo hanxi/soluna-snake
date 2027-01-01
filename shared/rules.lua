@@ -9,6 +9,12 @@ local function snake(x,y,angle,segments)
     return s
 end
 
+g.defaultSnakes=11
+
+function g.foodTier(roll)
+    return roll<=50 and 1 or roll<=78 and 2 or roll<=90 and 3 or 4
+end
+
 g.foodTypes={
     {scale=.70,points=5},
     {scale=1,points=10},

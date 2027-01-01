@@ -18,6 +18,12 @@ for i=1,6 do w:step() end
 local diff=w:snapshot(base)
 assert(diff.base==1 and #diff.snakes[1].points==24)
 local second=World.new()
+assert(second.minimum==11 and World.new(nil,2).minimum==2)
+local berries=0
+for roll=1,100 do
+    if rules.foodTier(roll)==4 then berries=berries+1 end
+end
+assert(berries==10)
 assert(second.time==0 and not next(second.players))
 a.body=rules.snake(3997,100,0,4).body
 b.body=rules.snake(5,100,0,4).body

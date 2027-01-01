@@ -1,7 +1,7 @@
 math.randomseed(42)
 local g=dofile("game.lua")
 local dt=1/60
-assert(g.state=="ready" and #g.snakes==9)
+assert(g.state=="ready" and #g.snakes==11)
 g.steer(3,4)
 g.update(dt)
 local h=g.player.body[1]
@@ -59,7 +59,7 @@ collision()
 assert(g.update(dt)=="burst" and g.state=="over")
 assert(#g.food==4 and g.food[1].expires)
 g.update(1.2)
-assert(g.state=="ready" and #g.snakes==9)
+assert(g.state=="ready" and #g.snakes==11)
 local bot=collision()
 for i,p in ipairs(bot.body) do p.x,p.y=-60,4*(i-1) end
 local drops=math.ceil(#bot.body/11)
@@ -85,14 +85,14 @@ end
 g.reset()
 for i=1,500 do
     if i%2==0 then g.viewport(400,850) else g.viewport(850,400) end
-    assert(#g.snakes==9)
-    for j=2,9 do
+    assert(#g.snakes==11)
+    for j=2,#g.snakes do
         local group=checkSpawn(g.snakes[j])
         counts[group]=counts[group]+1
     end
 end
 for i,p in ipairs({.35,.40,.20,.05}) do
-    assert(math.abs(counts[i]/4000-p)<.04)
+    assert(math.abs(counts[i]/5000-p)<.04)
 end
 
 -- Replace a distant snake without rerolling the others.
@@ -101,7 +101,7 @@ local old=g.snakes[2]
 for _,p in ipairs(old.body) do p.x=p.x+10000 end
 g.toggle()
 g.update(dt)
-assert(#g.snakes==9 and g.snakes[2]~=old and g.snakes[3]==keep)
+assert(#g.snakes==11 and g.snakes[2]~=old and g.snakes[3]==keep)
 checkSpawn(g.snakes[2])
 g.viewport(400,850)
 assert(g.snakes[3]==keep)
@@ -136,7 +136,7 @@ local slot
 for i,s in ipairs(g.snakes) do if s==large then slot=i end end
 for i,p in ipairs(large.body) do p.x,p.y=-60,4*(i-1) end
 g.update(dt)
-assert(g.state=="run" and #g.snakes==9 and g.snakes[slot]~=large)
+assert(g.state=="run" and #g.snakes==11 and g.snakes[slot]~=large)
 assert(#g.food==math.ceil(#large.body/11))
 checkSpawn(g.snakes[slot])
 for _,f in ipairs(g.food) do
@@ -153,7 +153,7 @@ for i=1,100 do
         assert(f.x^2+f.y^2<=g.radius^2)
     end
 end
-for i,expected in ipairs({.55,.30,.12,.03}) do
+for i,expected in ipairs({.50,.28,.12,.10}) do
     assert(math.abs(totals[i]/total-expected)<.02)
 end
 print("Food counts",table.unpack(totals))

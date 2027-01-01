@@ -12,8 +12,8 @@ local errors={EXPIRED="本机凭据已失效",BAD_NAME="昵称限 1 到 12 个�
 
 local function detail(r)
     if r.duration then return "开局自动生效  ·  "..(r.duration//60).." 分钟" end
-    if r.uses==1 then return "每局 1 次" end
-    if r.uses then return "每局 "..r.uses.." 次  ·  冷却 "..r.cooldown.." 秒" end
+    if r.uses==1 then return "初始 1 次" end
+    if r.uses then return "初始 "..r.uses.." 次  ·  冷却 "..r.cooldown.." 秒" end
     return "初始角色  ·  永久拥有"
 end
 

@@ -12,7 +12,7 @@ function World.new(minimum,limit,mode)
     local function distance(a,b) return delta(a.x-b.x)^2+delta(a.y-b.y)^2 end
     local function bucket(x,y) return (y%(size//100))*(size//100)+x%(size//100) end
     return setmetatable({time=0,nextID=0,food={},snakes={},players={},shots={},blasts={},
-        minimum=minimum or 9,limit=limit or 16,size=size,mode=mode,units=64000//size,
+        minimum=math.min(minimum or rules.defaultSnakes,limit or 16),limit=limit or 16,size=size,mode=mode,units=64000//size,
         distance=distance,delta=delta,bucket=bucket,foodTarget=1300*(size//4000)^2},World)
 end
 
@@ -143,7 +143,7 @@ function World:step()
         while #self.snakes<self.minimum do self:spawn() end
         while #self.food<self.foodTarget do
             local r=math.random(100)
-            self:feed(math.random()*self.size,math.random()*self.size,r<=55 and 1 or r<=85 and 2 or r<=97 and 3 or 4)
+            self:feed(math.random()*self.size,math.random()*self.size,rules.foodTier(r))
         end
     end
     for _,s in ipairs(self.snakes) do
@@ -178,6 +178,7 @@ function World:step()
                 winner.score=winner.score+kind.points
                 if winner.player then self.players[winner.player].scored=tick end
                 winner.length=math.min(4096,winner.length+11*kind.points/10)
+                if f.tier==4 then combat.berry(winner,tick) end
                 table.remove(self.food,i)
             end
         end

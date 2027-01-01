@@ -6,10 +6,27 @@ function M.spawn(world,s,p,role)
     if world.mode=="legacy" or world.mode=="classic" then return end
     local cfg=catalog.roles[role]
     if not p.skill then
-        p.skill={uses=cfg.uses or 0,ready=0,ends=world.time+(cfg.duration or 0)*60}
+        p.skill={level=0,uses=cfg.uses or 0,ready=0,ends=world.time+(cfg.duration or 0)*60}
     end
     s.skill=p.skill
     if p.revives>0 then s.shield=world.time+60*catalog.shield end
+end
+
+function M.berry(s,now)
+    local skill=s.skill
+    if not skill then return end
+    skill.level=skill.level+1
+    if skill.level<catalog.skillLevels then return end
+    skill.level=0
+    local cfg=catalog.roles[s.role]
+    if cfg.uses then
+        skill.uses=skill.uses+1
+    elseif cfg.duration then
+        skill.ends=math.max(now,skill.ends)+cfg.duration*60
+        M.status(s,now)
+    else
+        s.length=math.min(4096,s.length+11)
+    end
 end
 
 function M.status(s,now)

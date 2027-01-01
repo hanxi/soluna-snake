@@ -45,7 +45,7 @@ services:
       MONGO_PORT: 27017
       MOCK_RECHARGE: ${MOCK_RECHARGE:-1}
       MAX_PLAYERS: ${MAX_PLAYERS:-16}
-      MIN_SNAKES: ${MIN_SNAKES:-9}
+      MIN_SNAKES: ${MIN_SNAKES:-11}
       MAX_ROOMS: ${MAX_ROOMS:-8}
       WEB_ORIGIN: ${WEB_ORIGIN:-https://hanxi.cc}
     networks:

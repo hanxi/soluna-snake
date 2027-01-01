@@ -117,3 +117,33 @@ assert(not cast())
 step(w,3)
 assert(w.players[22].cause=="pea" and w.players[11].kills==1 and #w.shots==0)
 print("all seven skills, charges, seam hits, timers, protection, speed, mode and revival limits passed")
+
+local catalog=require "shared.catalog"
+for role,cfg in ipairs(catalog.roles) do
+    local world,s=setup(role,nil,"trial")
+    local function eat(count,tier)
+        local h=s.body[1]
+        for i=1,count do world:feed(h.x,h.y,tier) end
+        world:step()
+    end
+    eat(1,3)
+    assert(s.skill.level==0)
+    eat(4,4)
+    assert(s.skill.level==4 and s.skill.uses==(cfg.uses or 0))
+    local length=s.length
+    eat(1,4)
+    assert(s.skill.level==0 and s.score==220)
+    if cfg.duration then
+        assert(s.skill.ends==cfg.duration*120)
+        s.skill.ends=0
+    elseif cfg.uses then
+        assert(s.skill.uses==cfg.uses+1)
+        s.skill.uses=0
+    else
+        assert(s.length==length+44+11)
+    end
+    eat(6,4)
+    assert(s.skill.level==1)
+    if cfg.duration then assert(s.skill.ends==world.time+cfg.duration*60) end
+    if cfg.uses then assert(s.skill.uses==1) end
+end

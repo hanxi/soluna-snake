@@ -162,6 +162,7 @@
     rank 20 : integer
     duration 21 : integer
     role 22 : integer
+    level 23 : integer
 }
 .Summary {
     mode 0 : string

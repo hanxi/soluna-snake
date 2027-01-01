@@ -3,7 +3,7 @@ local function noop() end
 package.loaded["client.ui"]={
     w=1280,h=720,plate=noop,box=noop,icon=noop,
     draw=function(name,x) if x==1168 then icons[name]=true end end,
-    text=function(label,x) if x==1168 then labels[label]=true end end,
+    text=function(label,x) if x==600 or x==1168 then labels[label]=true end end,
     target=function(name) targets[name]=true end,
 }
 package.loaded["client.social"]={board=noop}
@@ -31,3 +31,9 @@ check("trial",8,"豌豆分裂  ×0",true)
 g.stats.uses=5
 g.aim=true
 check("battle",3,"空间穿梭  取消",true)
+g.aim=false
+g.stats.level=4
+check("battle",4,"烈焰火球  ×5",true)
+assert(labels["等级 4/5"])
+check("classic",4,"烈焰火球  禁用")
+assert(not labels["等级 4/5"])

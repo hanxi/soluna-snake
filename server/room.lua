@@ -4,7 +4,7 @@ local ranking=require "server.ranking"
 local interest=require "shared.interest"
 local mode=(...) or "legacy"
 local limit=tonumber(os.getenv("MAX_PLAYERS")) or 16
-local world=require("shared.world").new(math.min(limit,tonumber(os.getenv("MIN_SNAKES")) or 9),limit,mode)
+local world=require("shared.world").new(tonumber(os.getenv("MIN_SNAKES")),limit,mode)
 local clients={}
 local roster,order
 local changed=true
@@ -59,6 +59,7 @@ local function broadcast()
             state.ack,state.life,state.dead=p.ack,p.life,not p.snake
             state.cause,state.killer=p.cause,p.killer
             if p.skill then
+                state.level=p.skill.level
                 state.uses=p.skill.uses
                 state.cooldown=math.max(0,p.skill.ready-world.time)
             end

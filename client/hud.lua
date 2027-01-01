@@ -142,6 +142,18 @@ function M.draw(g,a,lobby,panel)
     text(g.score.." 分",202,49,194,27,ui.ink)
     text("最长 "..g.stats.peak.." 节   击杀 "..g.stats.kills,207,84,208,19,ui.teal)
     ui.icon("home","home",w-72,69,84)
+    local syncing=g.tick and g.age>=.6
+    if not syncing and (g.mode=="battle" or g.mode=="trial") then
+        local compact=w<940
+        local x,y=w/2,compact and 125 or 65
+        local level,total=g.stats.level or 0,catalog.skillLevels
+        ui.box(x,y,284,compact and 34 or 66,0xf5f5faff,30)
+        ui.draw("berry",x-110,y,compact and .48 or .65)
+        text(("等级 %d/%d"):format(level,total),x-40,y,100,22,ui.ink)
+        for i=1,total do
+            ui.box(x+10+i*21,y,17,24,i<=level and ui.hot or 0xffcbd7e5,7)
+        end
+    end
     globe.draw(ui.batch,ui.draw,g,w,h)
     if g.largeMap then
         local y=h-386-(w<960 and 170 or 0)

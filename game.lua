@@ -15,11 +15,12 @@ local function randomLength()
     return math.random(36,60)
 end
 
+local botSpacing=2*math.pi/(rules.defaultSnakes-1)
 local function spawnBot(i)
     local h=g.player.body[1]
-    -- Distribute the eight slots around the viewport. Aim inward so
+    -- Distribute the bot slots around the viewport. Aim inward so
     -- even a giant's entire starting trail extends away from the screen.
-    local a=i*math.pi/4+(math.random()-.5)*.48
+    local a=(i+(math.random()-.5)*.6)*botSpacing
     local dx,dy=math.cos(a),math.sin(a)
     local margin=math.random(80,160)
     local r=math.min((g.halfWidth+margin)/math.abs(dx),
@@ -30,8 +31,7 @@ end
 g.foodTypes=rules.foodTypes
 
 local function addFood(x,y)
-    local roll=math.random(100)
-    local tier=roll<=55 and 1 or roll<=85 and 2 or roll<=97 and 3 or 4
+    local tier=rules.foodTier(math.random(100))
     g.food[#g.food+1]={x=x,y=y,tier=tier}
 end
 
@@ -69,7 +69,7 @@ function g.reset()
     addFood(176,0)
     g.time,g.accumulator,g.score=0,0,0
     g.state,g.death="ready",nil
-    for i=2,9 do spawnBot(i) end
+    for i=2,rules.defaultSnakes do spawnBot(i) end
     replenish()
 end
 

@@ -1,6 +1,6 @@
 -- Stable role IDs. Durations and cooldowns are in seconds.
 local roles={
-    {name="普通小蛇",kind="基础",skill="自由成长",tip="吃掉橙色果实，避开其他蛇的身体。"},
+    {name="普通小蛇",kind="基础",skill="自由成长",tip="每吃 5 颗草莓，额外长一节。"},
     {name="货车小贪吃蛇",kind="防御",skill="横冲直撞",duration=180,
         tip="撞到其他蛇也能存活，仍会受到技能攻击。"},
     {name="黑洞小蛇",kind="机动",skill="空间穿梭",uses=10,cooldown=2,
@@ -24,5 +24,5 @@ local packs={}
 for i,yuan in ipairs{1,5,10,15,25,50,60,100} do
     packs[i]={id=100+i,yuan=yuan,coins=yuan*100}
 end
-return {blastKind=0,roles=roles,packs=packs,reviveCost=10,maxRevives=3,freeze=10,thaw=3,shield=3,
+return {skillLevels=5,blastKind=0,roles=roles,packs=packs,reviveCost=10,maxRevives=3,freeze=10,thaw=3,shield=3,
     bombRadius=150,initial=100,daily=30,completion=5,perKill=2,prizes={30,20,10}}
