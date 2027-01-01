@@ -121,13 +121,25 @@ async function start() {
       }
     })
     checkVersion()
-    sw.register("./isolate.js",{updateViaCache:"none"}).then(reg=>{
-      const update=()=>{ if (!document.hidden) reg.update().catch(()=>{}) }
-      document.addEventListener("visibilitychange",update)
-      setInterval(update,30*60*1000)
-    }).catch(error=>console.warn("离线缓存不可用",error))
+    // The CDN can retain a fixed JS URL for hours. Probe the small release
+    // marker separately, even while the previous worker serves cached HTML.
+    const install=revision=>sw.register("./isolate.js?v="+revision,{updateViaCache:"none"})
+    const update=async()=>{
+      if (document.hidden || !navigator.onLine) return
+      try {
+        const response=await fetch("./revision.txt?t="+Date.now(),{cache:"no-store"})
+        if (!response.ok) return
+        const latest=(await response.text()).trim()
+        if (/^[a-zA-Z0-9_-]+$/.test(latest)) await install(latest)
+      } catch { /* The installed release is still playable offline. */ }
+    }
+    if (!sw.controller || !new URL(sw.controller.scriptURL).searchParams.has("v")) {
+      install(version.slice(3)).catch(error=>console.warn("离线缓存不可用",error))
+    } else update()
+    document.addEventListener("visibilitychange",update)
+    setInterval(update,30*60*1000)
   }
-  const choice=await selectRenderer(window,new URLSearchParams(location.search))
+  const choice=await selectRenderer(window,new URLSearchParams(location.search),version)
   if (choice.renderer==="reload") {
     location.reload()
     return

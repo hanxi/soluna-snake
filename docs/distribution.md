@@ -6,7 +6,7 @@
 
 用 HTTPS 访问[游戏首页](https://hanxi.cc/soluna-snake/)，在浏览器菜单中选择安装应用或添加到主屏幕。iOS 可通过分享菜单添加。首次访问需联网，等 Service Worker 完成安装后再断网。缓存包含两套渲染器和游戏资源，单机练习可离线运行。账号、排行榜和多人对局仍需服务器。
 
-按[联机指南](online.md#本地启动)构建，部署整个 `$RUNNER_TEMP/game`。支持子目录。保留 `isolate.js` 原路径，服务器应让浏览器重新验证该文件，避免长期缓存。Pages 和 Nightly 会注入提交和运行编号。自行部署同一提交的不同构建时，给 `GITHUB_RUN_ID` 设置不同的数字。
+按[联机指南](online.md#本地启动)构建，部署整个 `$RUNNER_TEMP/game`。支持子目录。保留 `revision.txt` 和 `isolate.js` 原路径，服务器应让浏览器重新验证该文件，避免长期缓存。Pages 和 Nightly 会注入提交和运行编号。自行部署同一提交的不同构建时，给 `GITHUB_RUN_ID` 设置不同的数字。
 
 启动、返回前台和前台每 30 分钟检查更新。新资源全部到齐后切换缓存。大厅自动刷新，游戏中等回到大厅再刷新。下载失败时旧版本继续可用。更新只清理当前路径的游戏缓存，不清理游客凭据。WebGPU 和 Canvas 共用一个 Service Worker。
 

@@ -2,7 +2,7 @@
 // after a cached download has cleared the loading message.
 const lite=(reason,retry=false)=>({renderer:"canvas",reason,retry})
 const isolationKey="pebble.isolating"
-export async function selectRenderer(env,params) {
+export async function selectRenderer(env,params,version="") {
   const nav=env.navigator
   const preference=params.get("lite")
   if (preference==="1") return lite("当前链接指定了兼容版",true)
@@ -19,7 +19,7 @@ export async function selectRenderer(env,params) {
   }
   if (!env.crossOriginIsolated) {
     if (/MicroMessenger/i.test(nav.userAgent)) return lite("微信内的页面未开启跨源隔离")
-    return isolate(env)
+    return isolate(env,version)
   }
   try { env.sessionStorage.removeItem(isolationKey) } catch {}
   if (typeof env.SharedArrayBuffer==="undefined") return lite("浏览器未开放共享内存")
@@ -28,7 +28,7 @@ export async function selectRenderer(env,params) {
 
 // A controller can be attached after navigation or belong to another
 // scope. Wait for our registration, then retry the navigation just once.
-async function isolate(env) {
+async function isolate(env,version) {
   let timer
   try {
     const sw=env.navigator.serviceWorker
@@ -38,7 +38,7 @@ async function isolate(env) {
       return lite("重新加载后仍未开启跨源隔离")
     }
     const ready=async()=>{
-      const reg=await sw.register("./isolate.js")
+      const reg=await sw.register("./isolate.js"+version,{updateViaCache:"none"})
       if (!reg.active) await sw.ready
     }
     await Promise.race([ready(),new Promise((_,reject)=>{

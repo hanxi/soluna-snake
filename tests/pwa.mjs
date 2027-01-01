@@ -18,9 +18,10 @@ const self={
   async skipWaiting(){activated=true},clients:{async claim(){}}
 }
 const caches={
-  async open(){return {async addAll(requests){
+  async open(){return {async match(url){return new Response(read(cache.get(url)))},async addAll(requests){
     for (const request of requests) {
-      const file=request.url.slice(scope.length)
+      const file=request.url.slice(scope.length).split("?")[0]
+      assert.equal(new URL(request.url).searchParams.get("v"),read("revision.txt").trim())
       assert.ok(fs.statSync(path.join(dir,file)).size)
       cache.set(request.url,file)
     }
@@ -41,7 +42,7 @@ await events.activate({waitUntil})
 let version
 events.message({data:"revision",source:{postMessage:m=>{version=m.pebbleRevision}}})
 assert.ok(read("index.html").includes("?v="+version))
-assert.equal(cache.has(scope+"snake_net.wasm"),read("index.html").includes("snake_net.wasm"))
+assert.equal(cache.has(scope+"snake_net.wasm?v="+version),read("index.html").includes("snake_net.wasm"))
 async function get(url,mode) {
   let response
   events.fetch({request:{method:"GET",url:scope+url,mode},respondWith:p=>{response=p}})

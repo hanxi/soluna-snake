@@ -18,4 +18,5 @@ bash tools/lite.sh
 cp -r web/{icons,manifest.webmanifest} "$game/"
 # Publish the worker only after both renderers and optional networking are built.
 sed -i "s/BUILD_REVISION/$revision/;s/BUILD_ONLINE/${SNAKE_WS:+yes}/" "$game/isolate.js"
+echo "$revision" > "$game/revision.txt"
 node tests/pwa.mjs "$game"

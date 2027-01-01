@@ -2,6 +2,7 @@ const revision="BUILD_REVISION"
 const online="BUILD_ONLINE"==="yes"
 const prefix="pebble:"+self.registration.scope+":"
 const current=prefix+revision
+const assetURL=path=>self.registration.scope+path+"?v="+revision
 const assets=[
   "index.html","frames.js","display.js","manifest.webmanifest",
   "icons/180.png","icons/192.png","icons/512.png",
@@ -12,10 +13,15 @@ if (online) assets.push("snake_net.wasm")
 self.addEventListener("install",event=>event.waitUntil((async()=>{
   const cache=await caches.open(current)
   try {
-    await cache.addAll(assets.map(path=>new Request(path,{cache:"reload"})))
+    await cache.addAll(assets.map(path=>new Request(assetURL(path),{cache:"reload"})))
   } catch (error) {
     if (!(await cache.keys()).length) await caches.delete(current)
     throw error
+  }
+  const page=await cache.match(assetURL("index.html"))
+  if (!(await page.text()).includes("?v="+revision+"'")) {
+    await caches.delete(current)
+    throw Error("Release changed during installation")
   }
   await self.skipWaiting()
 })()))
@@ -35,7 +41,7 @@ self.addEventListener("fetch",event=>{
   const path=request.url.slice(scope.length).split("?")[0] || "index.html"
   if (!assets.includes(path)) return
   event.respondWith((async()=>{
-    const response=await caches.match(scope+path,{cacheName:current}) || await fetch(request)
+    const response=await caches.match(assetURL(path),{cacheName:current}) || await fetch(request)
     if (request.mode!=="navigate" && request.destination!=="worker") return response
     const headers=new Headers(response.headers)
     headers.set("Cross-Origin-Opener-Policy","same-origin")
