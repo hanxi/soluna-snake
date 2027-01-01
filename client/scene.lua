@@ -66,6 +66,7 @@ function scene.append(g,s,localPlayer,ticks)
     end
     local a=s.angle*math.pi/32768
     trail.dx,trail.dy,trail.score=math.cos(a),math.sin(a),s.score
+    trail.maxLength=s.length2 and s.length2//2 or trail.length
     trail.role,trail.boost,trail.jump=s.role,s.boost,s.jump
     trail.frozen,trail.shield,trail.passive,trail.immune=s.frozen or 0,s.shield or 0,s.passive or 0,s.immune or 0
     return trail
@@ -73,8 +74,13 @@ end
 
 function scene.snapshot(g,state,stale)
     if not state.base or stale then
-        g.remoteDelay,g.remoteStarted=0,false
+        g.remoteDelay,g.remoteStarted,g.remoteReserve=0,false,0
     else
+        -- A run of late snapshots needs more playback history. Release
+        -- the extra margin gradually once deliveries become regular.
+        if g.remoteStarted and g.age>.16 and g.remoteDelay<=-2 then
+            g.remoteReserve=math.min(7,math.max(g.remoteReserve,g.age*60-8))
+        end
         g.remoteDelay=math.min(history,g.remoteDelay+state.tick-state.base)
         g.remoteStarted=true
     end
@@ -150,7 +156,13 @@ function scene.render(g,dt)
     -- Advance along the server's trail, not a straight line between packets.
     -- Keep a small jitter buffer and catch up gradually after a burst.
     if g.remoteStarted then
-        local speed=1+math.min(1,math.max(0,g.remoteDelay-9)/10)
+        -- Ease through short underruns and bursts. Only a backlog longer
+        -- than 250 ms needs more aggressive catch-up.
+        g.remoteReserve=math.max(0,g.remoteReserve-dt)
+        local delay=g.remoteDelay-g.remoteReserve
+        local speed=1+math.min(.10,math.max(0,delay-9)/30)
+            +math.min(.9,math.max(0,delay-15)/18)
+        if delay<0 then speed=.9 end
         g.remoteDelay=math.max(-3,g.remoteDelay-dt*60*speed)
     else
         g.remoteDelay=-math.min(3,math.max(0,g.age-.1)*60)

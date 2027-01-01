@@ -3,42 +3,18 @@ local updateProfile=require "client.profile"
 local rules=require "shared.rules"
 local scene=require "client.scene"
 local tau=2*math.pi
-local predictionWindow=.6
+local prediction=require "client.prediction"
+local predictionWindow=prediction.window
 local function delta(d,size) return (d+size/2)%size-size/2 end
 
--- An input can span several world ticks. Replay its duration, not one
--- turn per packet. Bound extrapolation when acknowledgements stop.
-local function estimate(g,me,clock)
-    local h=me.body[1]
-    local x,y=h.x,h.y
-    local first=g.pending[1]
-    if not first then return x,y end
-    local s={dx=me.dx,dy=me.dy}
-    local steps=math.min(predictionWindow*60,math.floor((clock-first.sent)*60+.5))
-    local index=1
-    for i=steps,1,-1 do
-        local time=clock-i/60
-        while g.pending[index+1] and g.pending[index+1].sent<=time do
-            index=index+1
-        end
-        s.target=g.pending[index].angle*tau/65536
-        rules.turn(s,true)
-        local step=g.pending[index].boost and 8 or 4
-        x,y=x+step*s.dx,y+step*s.dy
-    end
-    return x,y
-end
-
 -- Keep the displayed trail continuous across packets and map seams.
-local function reconcile(g,me,clock)
+local function reconcile(g,me)
     local player=g.player
-    local x,y=0,0
     local flying=g.stats.orbit~=nil
     if g.realign or player.id~=me.id or g.age>=predictionWindow or me.jump~=player.jump
             or flying~=player.flying or (me.frozen>0)~=((player.frozen or 0)>0) then
         local head=me.body[1]
-        -- Inputs still awaiting acknowledgement must not replay the outage.
-        for _,input in ipairs(g.pending) do input.sent=clock end
+        prediction.reset(g,me)
         player={id=me.id,dx=me.dx,dy=me.dy,body={}}
         local prev=head
         for i,p in ipairs(me.body) do
@@ -46,17 +22,14 @@ local function reconcile(g,me,clock)
             player.body[i]=prev
         end
         g.player,g.accumulator,g.realign=player,0,nil
-    else
-        local px,py=estimate(g,me,clock)
-        x=delta(px-player.body[1].x,g.width)
-        y=delta(py-player.body[1].y,g.height)
+    elseif not flying and me.frozen==0 then
+        g.replay=me
     end
-    player.errorX,player.errorY=x,y
-    player.length,player.flying=#me.body,flying
+    player.length,player.flying=me.maxLength,flying
     player.role,player.boost,player.jump=me.role,me.boost,me.jump
     player.shield,player.passive,player.immune,player.frozen=me.shield,me.passive,me.immune,me.frozen
     if player.frozen>0 then
-        player.errorX,player.errorY,g.accumulator,g.boost=0,0,0,false
+        g.accumulator,g.boost=0,false
     end
     if not g.target then player.dx,player.dy=me.dx,me.dy end
 end
@@ -71,17 +44,30 @@ local function advance(g,dt)
         g.accumulator=g.accumulator-1/60
         p.target=g.target
         rules.turn(p,true)
-        local x,y=p.errorX,p.errorY
-        local k=1/math.max(8,math.sqrt(x*x+y*y))
-        p.errorX,p.errorY=x*(1-k),y*(1-k)
-        local body=p.body
         p.stride=g.boost and 2 or 1
+        prediction.step(g)
+        local x,y=prediction.error(g,p)
+        x,y=x-4*p.dx*p.stride,y-4*p.dy*p.stride
+        local distance=math.sqrt(x*x+y*y)
+        -- Ignore subpixel quantization. For large errors close the gap
+        -- faster, but never let a correction reverse forward movement.
+        local cap=distance>64 and 1.8 or 1
+        local k=distance<.1 and 0 or 1/math.max(6,distance/(cap*p.stride))
+        -- Ease in correction changes without delaying steering.
+        p.adjustX=(p.adjustX or 0)*.85+x*k*.15
+        p.adjustY=(p.adjustY or 0)*.85+y*k*.15
+        local body=p.body
         p.previousTail,p.penultimate=body[#body],body[#body-1]
-        for _=1,p.stride do
-            local h=body[1]
-            table.insert(body,1,{x=h.x+4*p.dx+x*k/p.stride,y=h.y+4*p.dy+y*k/p.stride})
-            if #body>p.length then table.remove(body) end
+        local h=body[1]
+        table.move(body,1,math.min(#body,p.length-p.stride),p.stride+1)
+        for i=p.stride,1,-1 do
+            h={x=h.x+4*p.dx+p.adjustX/p.stride,y=h.y+4*p.dy+p.adjustY/p.stride}
+            body[i]=h
         end
+    end
+    if g.replay then
+        prediction.replay(g,g.replay)
+        g.replay=nil
     end
     g.camera=p.body[1]
 end
@@ -136,7 +122,10 @@ local function apply(g,state)
     end
     g.stats=state
     g.state=state.dead and "over" or "run"
-    if state.dead then g.boost,g.aim=false,false end
+    if state.dead then
+        g.boost,g.aim=false,false
+        g.logic,g.inputs,g.replay=nil,nil,nil
+    end
     if state.dead and not g.dead then g.event="burst"
     elseif state.score>g.score and state.base then g.event="bite" end
     g.dead,g.score,g.best=state.dead,state.score,math.max(g.best,state.score)
@@ -171,6 +160,8 @@ return function(endpoint,codec,ca,name,opts)
     end
     local function connect()
         last,seq,g.pending,g.sentAngle=clock,0,{},nil
+        g.rtt,g.jitter,g.baseRTT,g.probe=nil,0,nil,nil
+        g.ping=clock+(opts.mode and 0 or 15)
         local err
         conn,err=net.websocket{
             url=endpoint,ca_pem=ca,max_message=1024*1024,
@@ -188,6 +179,17 @@ return function(endpoint,codec,ca,name,opts)
                     g.units,g.role=w.units or 16,w.role
                     g.width,g.height,token,g.room=w.width,w.height,w.resume,w.room
                     dirty=g.target~=nil
+                elseif msg.pong then
+                    if msg.pong==g.probe then
+                        local sample=clock-g.probeTime
+                        g.probe=nil
+                        if sample>0 and sample<2 then
+                            local prior=g.rtt or sample
+                            g.jitter=g.jitter*.75+math.abs(sample-prior)*.25
+                            g.rtt=prior+(sample-prior)*.125
+                            g.baseRTT=math.min(sample,(g.baseRTT or sample)+.005)
+                        end
+                    end
                 elseif msg.state then
                     if apply(g,msg.state) then
                         received,last,attempts=true,clock,0
@@ -235,8 +237,8 @@ return function(endpoint,codec,ca,name,opts)
         -- newest head. A backlog must not reset the camera to its oldest packet.
         if received then
             local me=g.trails[g.life]
-            if me then
-                reconcile(g,me,clock)
+            if me and not g.dead then
+                reconcile(g,me)
                 -- Never overwrite a newer local press with an older snapshot.
                 if not dirty and not g.pending[1] and me.boost~=nil then
                     g.boost,g.sentBoost=me.boost,me.boost
@@ -263,10 +265,12 @@ return function(endpoint,codec,ca,name,opts)
             end
             dirty=false
         end
-        if conn and g.state~="connecting" and clock>=(g.ping or 15) then
-            g.send{ping=math.floor(clock*1000)}
-            g.ping=clock+15
+        if conn and g.state~="connecting" and clock>=g.ping then
+            g.probe,g.probeTime=math.floor(clock*1000),clock
+            g.send{ping=g.probe}
+            g.ping=clock+2
         end
+        g.inputSeq=dirty and seq+1 or seq
         render(g,dt)
         local event=g.event
         g.event=nil

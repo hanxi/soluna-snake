@@ -5,6 +5,8 @@ local interest=require "shared.interest"
 local mode=(...) or "legacy"
 local limit=tonumber(os.getenv("MAX_PLAYERS")) or 16
 local world=require("shared.world").new(tonumber(os.getenv("MIN_SNAKES")),limit,mode)
+-- Keep anonymous legacy rooms on their original cadence.
+local interval=mode=="legacy" and 6 or 3
 local clients={}
 local roster,order
 local changed=true
@@ -57,6 +59,9 @@ local function broadcast()
             c.baseline=baseline
             for k,v in pairs(stats(p)) do state[k]=v end
             state.ack,state.life,state.dead=p.ack,p.life,not p.snake
+            if p.snake and p.snake.target then
+                state.target=math.floor(p.snake.target*32768/math.pi+.5)%65536
+            end
             state.cause,state.killer=p.cause,p.killer
             if p.skill then
                 state.level=p.skill.level
@@ -117,10 +122,10 @@ skynet.start(function()
                 while acc>=100 do
                     local died=world:step()
                     if died then changed=true end
-                    if world.time%6==0 then broadcast()
+                    if world.time%interval==0 then broadcast()
                     elseif died then
                         -- Freeze the award rank now, before other snakes can
-                        -- score, disconnect or join on the next five ticks.
+                        -- score, disconnect or join on the next broadcast.
                         standings()
                     end
                     acc=acc-100

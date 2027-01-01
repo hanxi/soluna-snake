@@ -70,6 +70,7 @@ for _,u in ipairs(users) do
     local g=u.g
     assert(g.count==rooms[g.room] and #g.ranks==g.count)
     assert(not g.resync and g.state~="connecting")
+    assert(g.rtt and g.baseRTT>0 and g.jitter>=0)
     g.close()
 end
 print(("concurrent login, balances, purchases, AOI and %d + 1 room split passed"):format(capacity))

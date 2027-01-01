@@ -31,8 +31,8 @@ local function send(msg)
 end
 local function identity(_,_,v) return v end
 local start=require "client.online"
-local function join()
-    local g=start("test",{pencode=identity,pdecode=identity},nil,"Test")
+local function join(mode)
+    local g=start("test",{pencode=identity,pdecode=identity},nil,"Test",{mode=mode})
     g.viewport(400,700)
     send{welcome={player=1,width=4000,height=4000}}
     local first=packet(0)
@@ -255,7 +255,7 @@ send(fast)
 g.update(0)
 assert(g.trails[2].view.body[1].x==3996)
 g.update(.05)
-assert(math.abs(g.trails[2].view.body[1].x-(3996+3*1.3*4))<.01)
+assert(math.abs(g.trails[2].view.body[1].x-(3996+3*1.1*4))<.01)
 print("queued normal and boosted movement passed")
 
 -- The gateway ignores a second resync request within one second.
@@ -351,3 +351,172 @@ send(packet(36))
 g.update(0)
 assert(g.camera.x==g.trails[1].body[1].x)
 print("full recovery restores local position")
+
+-- WebSocket delivery can bunch several snapshots into one display frame.
+-- Measure camera speed and the motion of a parallel opponent separately.
+local rules=require "shared.rules"
+local jitter={0,7,1,0,5,0}
+local function measure(interval)
+    print(("snapshot rate %d Hz"):format(60//interval))
+    for _,hz in ipairs{30,60,120,144} do
+        g=join()
+        local tick,prev,other=interval,3960,3996
+        local wobble,peak,stalls=0,0,0
+        for frame=1,hz*10 do
+            while tick+jitter[(tick//interval-1)%#jitter+1]<=frame*60/hz+1e-8 do
+                local msg=packet(tick,tick-interval)
+                for _,input in ipairs(g.pending) do
+                    if input.sent+.05<=tick/60 then msg.state.ack=input.seq end
+                end
+                send(msg)
+                tick=tick+interval
+            end
+            if frame>hz*5 then g.steer(1,.001*math.sin(frame)) end
+            g.update(1/hz)
+            local p=g.player.body
+            local x=p[2].x+(p[1].x-p[2].x)*g.accumulator*60
+            local y=g.trails[2].view.body[1].x
+            if frame>hz*2 then
+                wobble=math.max(wobble,math.abs((x-prev)*hz/240-1))
+                peak=math.max(peak,(y-other)*hz/240)
+                if y-other<.01 then stalls=stalls+1 end
+            end
+            prev,other=x,y
+        end
+        print(("%d Hz camera speed deviation %.2f%%, remote peak %.2fx, stalls %d"):format(hz,wobble*100,peak,stalls))
+        assert(wobble<.02 and peak<1.11 and stalls==0)
+    end
+
+    -- Replay a sustained turn through a speed change with delayed input ACKs.
+    for _,boost in ipairs{false,true} do
+        g=join()
+        local transit=interval==3 and 3 or 0
+        g.baseRTT=transit/30
+        local s=rules.snake(3960,100,0,4)
+        local prev=g.camera
+        local queue,seq={},0
+        local worst,drift,jerk,lastStep=0,0,0,nil
+        g.speed(boost)
+        for frame=1,600 do
+            local a=frame*.035
+            g.steer(math.cos(a),math.sin(a))
+            for _,input in ipairs(g.pending) do
+                if input.sent*60<=frame-3+.01 then
+                    s.target=input.angle*math.pi/32768
+                    seq=input.seq
+                end
+            end
+            rules.turn(s,true)
+            local stride=boost and 2 or 1
+            for i=1,stride do
+                local h=s.body[1]
+                table.insert(s.body,1,{x=h.x+s.dx*4,y=h.y+s.dy*4})
+                table.remove(s.body)
+            end
+            if frame%interval==0 then
+                local msg=packet(frame,frame-interval)
+                local me=msg.state.snakes[1]
+                local points={}
+                for i=interval*stride,1,-1 do
+                    local p=s.body[i]
+                    points[#points+1]=string.pack(">I2I2",math.floor(p.x*16)%64000,math.floor(p.y*16)%64000)
+                end
+                me.points,me.boost=table.concat(points),boost
+                me.angle=math.atan(s.dy,s.dx)*32768/math.pi
+                msg.state.ack=seq
+                msg.state.target=s.target and s.target*32768/math.pi
+                queue[#queue+1]={frame=frame+transit+jitter[(frame//interval-1)%#jitter+1],msg=msg}
+            end
+            while queue[1] and queue[1].frame<=frame do send(table.remove(queue,1).msg) end
+            g.update(1/60)
+            local h=g.camera
+            if frame>120 then
+                local step=math.sqrt((h.x-prev.x)^2+(h.y-prev.y)^2)
+                if lastStep then jerk=math.max(jerk,math.abs(step-lastStep)/(4*stride)) end
+                lastStep=step
+                worst=math.max(worst,math.abs(step/(4*stride)-1))
+                drift=math.max(drift,math.sqrt((h.x-s.body[1].x)^2+(h.y-s.body[1].y)^2))
+            end
+            prev=h
+        end
+        print(("turn boost=%s speed deviation %.2f%%, drift %.2f px, speed jump %.2f%%"):format(boost,worst*100,drift,jerk*100))
+        assert(worst<.10 and jerk<.02 and drift<(boost and 22 or 11))
+    end
+
+    -- Once per second, hold a packet and all subsequent packets behind it.
+    -- Measure after adaptation, then restore regular delivery and drain the buffer.
+    for _,gap in ipairs{6,9,12,15} do
+        g=join()
+        local prev,tick,slow,fast=3996,interval,math.huge,0
+        for frame=1,1500 do
+            while tick+(tick<=900 and tick%60==0 and gap or 0)<=frame do
+                send(packet(tick,tick-interval))
+                tick=tick+interval
+            end
+            g.update(1/60)
+            local x=g.trails[2].view.body[1].x
+            if frame>180 and frame<=900 then
+                fast=math.max(fast,x-prev)
+                slow=math.min(slow,x-prev)
+            end
+            prev=x
+        end
+        print(("extra delay %d ms, remote %.2f–%.2f px/frame"):format(math.floor(gap*1000/60),slow,fast))
+        assert(slow>=3.59 and fast<=4.41)
+        assert(g.remoteReserve==0 and g.remoteDelay<=9 and g.tick==1500)
+    end
+end
+measure(6)
+measure(3)
+
+-- A ping must be matched by nonce. Filter transient latency spikes.
+g=join("battle")
+local nonce=sent[#sent].ping
+assert(nonce)
+send{pong=nonce+1}
+g.update(.025)
+assert(not g.rtt)
+send{pong=nonce}
+g.update(.075)
+assert(math.abs(g.rtt-.1)<1e-8 and g.jitter==0)
+for tick=6,126,6 do
+    send(packet(tick,tick-6))
+    g.update(.1)
+end
+send{pong=sent[#sent].ping}
+g.update(.15)
+assert(g.rtt>.1 and g.rtt<.2 and g.jitter>0 and g.baseRTT<.11)
+print("RTT, jitter and probe matching passed")
+
+-- Roll back to an acknowledged turn, then replay a different input each
+-- tick. Verify every point including boosted movement across the seam.
+local prediction=require "client.prediction"
+g=join()
+local anchor=g.trails[2]
+local original=anchor.body[1]
+g.inputSeq=1
+for i=1,42 do
+    g.target=i<40 and -.3 or .6
+    g.boost=i>=40
+    if i>=40 then g.inputSeq=2 end
+    prediction.step(g)
+end
+assert(#g.inputs==36)
+g.tick,g.stats.ack,g.stats.target=36,1,0
+prediction.replay(g,anchor)
+local expected={dx=1,dy=0,body={table.unpack(anchor.body)}}
+for i=1,6 do
+    expected.target=i<=3 and 0 or .6
+    rules.turn(expected,true)
+    for _=1,i<=3 and 1 or 2 do
+        local h=expected.body[1]
+        table.insert(expected.body,1,{x=(h.x+4*expected.dx)%4000,y=(h.y+4*expected.dy)%4000})
+        table.remove(expected.body)
+    end
+end
+assert(g.logic.tick==42 and g.logic.body~=anchor.body and anchor.body[1]==original)
+for i,p in ipairs(expected.body) do
+    assert(p.x==g.logic.body[i].x and p.y==g.logic.body[i].y)
+end
+assert(g.camera.x==3960 and g.player.body[1]~=g.logic.body[1])
+print("authoritative rollback, ring wrap, turn and boost replay passed")

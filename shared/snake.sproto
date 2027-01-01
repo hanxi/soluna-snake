@@ -166,6 +166,7 @@
     role 22 : integer
     level 23 : integer
     orbit 24 : binary
+    target 25 : integer
 }
 .Summary {
     mode 0 : string
