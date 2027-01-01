@@ -81,9 +81,31 @@ local function over(g,a)
     ui.group()
 end
 local function seconds(ticks) return math.ceil((ticks or 0)/60).." 秒" end
+local function skill(g,x,y)
+    local r,s=catalog.roles[g.role],g.stats
+    local enabled=g.mode~="classic"
+    local active=enabled and r.uses
+    local down=active and ui.target("cast",x,y,160,170)
+    ui.draw("button",x,y-15+(down and 4 or 0),.59)
+    if active and s.cooldown>0 then
+        text(("%.1f"):format(s.cooldown/60),x,y-16,116,39,ui.orange)
+    else
+        ui.draw("power"..g.role,x,y-16,.48)
+    end
+    local label=r.skill
+    if not enabled and (r.uses or r.duration) then
+        label=label.."  禁用"
+    elseif active then
+        label=label..(g.aim and "  取消" or "  ×"..s.uses)
+    elseif r.duration then
+        local remaining=g.player.passive or 0
+        label=label.."  "..(remaining>0 and seconds(remaining) or "已结束")
+    end
+    ui.box(x,y+68,192,46,0xeeeff6ff,23)
+    text(label,x,y+68,188,22,enabled and ui.ink or ui.muted)
+end
 local function status(g)
-    local p,s=g.player,g.stats
-    local r=catalog.roles[g.role]
+    local p=g.player
     local x,y=ui.w-112,ui.h-125
     local msg
     if p.frozen>0 then msg="冻结  "..seconds(p.frozen)
@@ -94,24 +116,8 @@ local function status(g)
         ui.box(ui.w/2,ui.h/2-114,410,56,0xee375375,28)
         text(msg,ui.w/2,ui.h/2-114,384,24,ui.white)
     end
-    if g.mode~="classic" and g.role>1 then
-        local label
-        if r.uses then
-            local down=ui.target("cast",x,y,160,170)
-            ui.draw("button",x,y-15+(down and 4 or 0),.59)
-            if s.cooldown>0 then
-                text(("%.1f"):format(s.cooldown/60),x,y-16,116,39,ui.orange)
-            else ui.draw("power"..g.role,x,y-16,.52) end
-            label=g.aim and "取消" or r.skill.."  ×"..s.uses
-        else
-            ui.draw("button",x,y-15,.57)
-            ui.draw("power"..g.role,x,y-16,.48)
-            label=p.passive>0 and seconds(p.passive) or "已结束"
-        end
-        ui.box(x,y+68,192,46,0xeeeff6ff,23)
-        text(label,x,y+68,188,22,ui.ink)
-        if ui.w<1020 then y=y-183 else x,y=x-150,y-54 end
-    end
+    skill(g,x,y)
+    if ui.w<1020 then y=y-183 else x,y=x-150,y-54 end
     local down=ui.target("speed",x,y,122,142)
     ui.draw("button",x,y+(down and 4 or 0),.47)
     ui.draw("boost",x,y,.36)
