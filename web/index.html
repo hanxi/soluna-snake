@@ -8,15 +8,68 @@
 body{margin:0;display:grid;place-items:center;height:100vh;height:100dvh;background:#e5eaf2}
 main{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden}
 #canvas{display:block;width:100%!important;height:100%!important;touch-action:none;outline:none}
+#loading{position:fixed;top:45%;width:100%;text-align:center;color:#385074;font:500 15px/1.5 system-ui,sans-serif;pointer-events:none}
+#loading a,#reason a{color:#305b99;pointer-events:auto}
+#reason a{white-space:nowrap}
+#smaller{display:block;width:fit-content;margin:12px auto;padding:10px}
+#smaller[hidden]{display:none}
+#quality{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));color:#405777;font:600 14px/1.4 system-ui,sans-serif}
+#quality summary,#options{background:linear-gradient(135deg,#f3f7fc,#e0e7f2);box-shadow:5px 6px 13px #7183a652,-5px -5px 12px #ffffffce}
+#quality summary{display:flex;align-items:center;gap:7px;width:fit-content;padding:0 15px;height:40px;border-radius:24px;cursor:pointer;user-select:none}
+#quality summary::-webkit-details-marker{display:none}
+#quality svg{width:18px;height:18px;stroke:#ff793f;fill:none;stroke-width:2.3;stroke-linecap:round}
+#quality-name{color:#637a99;font-weight:500}
+#quality[open] summary{box-shadow:inset 2px 3px 6px #7588a64d,inset -3px -3px 6px #fff}
+#options{position:absolute;top:50px;width:min(272px,calc(100vw - 32px));box-sizing:border-box;border-radius:20px;padding:16px;max-height:calc(100dvh - 85px);overflow:auto}
+#options div{display:flex;gap:3px;padding:4px;border-radius:15px;box-shadow:inset 2px 3px 6px #7183a64d,inset -2px -2px 5px #fff}
+#options button{font:inherit;flex:1;border:0;background:none;cursor:pointer;color:inherit;border-radius:12px;padding:9px 2px}
+#options button[aria-pressed=true]{color:#fff;background:linear-gradient(140deg,#ff874d,#ed5a28);box-shadow:0 2px 5px #bd572b54}
+#quality :focus-visible{outline:2px solid #405777;outline-offset:3px}
+#options p{font-size:13px;margin:12px 2px 0}
+#options #reason,#options #hint{font-weight:400;color:#546985;margin-top:4px}
+#options #hint{margin-top:12px}
+@media(max-height:500px),(max-width:440px) and (max-aspect-ratio:1/1) and (min-aspect-ratio:3/4){
+  #quality-name{display:none}
+  #quality summary{padding:0 10px}
+}
+@media(max-width:380px) and (max-height:420px){
+  #quality summary{font-size:0;gap:0}
+}
 </style>
 <main>
 <canvas id="canvas" width="480" height="660" tabindex="0"></canvas>
+<details id="quality" hidden>
+  <summary id="display">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h4m6 0h10M2 18h10m6 0h4"/><circle cx="9" cy="6" r="3"/><circle cx="15" cy="18" r="3"/></svg>
+    画质<span id="quality-name"></span>
+  </summary>
+  <section id="options" aria-label="显示设置">
+    <div role="group" aria-label="画质">
+      <button data-quality="low">省电</button>
+      <button data-quality="auto">自动</button>
+      <button data-quality="high">高清</button>
+    </div>
+    <p id="hint"></p>
+    <p id="resolution" aria-live="polite"></p>
+    <p id="reason" hidden></p>
+  </section>
+</details>
 </main>
-<output role="status" style="position:fixed;top:45%;width:100%;text-align:center;color:#385074">正在加载 Soluna…</output>
+<div id="loading">
+  <output role="status">正在加载 Soluna…</output>
+  <a id="smaller" hidden>下载慢？改用体积更小的兼容版</a>
+</div>
 <script type="module">
 const status = document.querySelector("output")
 const canvas = document.querySelector("canvas")
+const smaller = document.getElementById("smaller")
 let usingLite=false
+let slowTimer
+function liteUrl() {
+  const url=new URL(location.href)
+  url.searchParams.set("lite","1")
+  return url.href
+}
 // Soluna already unlocks Web Audio on touchend and click.
 window.addEventListener("keydown", () => {
   const audio = window.miniaudio
@@ -49,40 +102,30 @@ async function start() {
       request.send()
     })
   }
-  async function lite() {
+  const [frames,{selectRenderer,displayControls}]=await Promise.all([
+    import("./frames.js"+version),import("./display.js"+version)
+  ])
+  const choice=await selectRenderer(window,new URLSearchParams(location.search))
+  if (choice.renderer==="reload") {
+    location.reload()
+    return
+  }
+  displayControls(canvas,frames,choice)
+  if (choice.renderer==="canvas") {
     usingLite=true
-    status.textContent="正在加载兼容版…"
-    const [frames,{play},{default:create},wasmBinary]=await Promise.all([
-      import("./frames.js"+version),import("./player.js"+version),import("./lite.js"+version),load("lite.wasm")
+    status.textContent="正在加载兼容版 · "+choice.reason
+    const [{play},{default:create},wasmBinary]=await Promise.all([
+      import("./player.js"+version),import("./lite.js"+version),load("lite.wasm")
     ])
     status.textContent="正在准备画面…"
     return play(canvas,status,create,wasmBinary,frames)
   }
-  const link=navigator.connection
-  const slow=link?.saveData || ["slow-2g","2g","3g"].includes(link?.effectiveType)
-  if (slow || !navigator.gpu || new URLSearchParams(location.search).has("lite")) return lite()
-  try {
-    const adapter=await navigator.gpu.requestAdapter()
-    if (!adapter || adapter.info?.isFallbackAdapter || adapter.isFallbackAdapter) return lite()
-    if (!window.crossOriginIsolated) {
-      // Avoid a service worker reload inside WeChat. Already isolated pages can use threads.
-      if (/MicroMessenger/i.test(navigator.userAgent)) return lite()
-      const sw=navigator.serviceWorker
-      if (!sw || sw.controller || sessionStorage.getItem("pebble.isolating")) return lite()
-      const ready=async()=>{
-        await sw.register("./isolate.js")
-        await sw.ready
-      }
-      await Promise.race([ready(),new Promise((_,reject)=>setTimeout(reject,4000))])
-      sessionStorage.setItem("pebble.isolating","1")
-      location.reload()
-      return
-    }
-    sessionStorage.removeItem("pebble.isolating")
-    if (typeof SharedArrayBuffer==="undefined") return lite()
-  } catch { return lite() }
-  const [frames,{default:createApp},files]=await Promise.all([
-    import("./frames.js"+version),import("./soluna.js"+version),
+  // Offer a smaller download when the actual wait is long. A temporary
+  // bandwidth estimate should never force a less capable renderer.
+  smaller.href=liteUrl()
+  slowTimer=setTimeout(()=>{ smaller.hidden=false },2500)
+  const [{default:createApp},files]=await Promise.all([
+    import("./soluna.js"+version),
     Promise.all(["main.zip","asset.zip"].map(async name => [name,await load(name)]))
   ])
   status.textContent="正在准备画面…"
@@ -115,14 +158,15 @@ async function start() {
   if (!status.querySelector("a")) status.textContent=""
 }
 function showError(message) {
-  const url=new URL(location.href)
   const link=document.createElement("a")
   link.textContent=usingLite ? "重新加载" : "打开兼容版"
-  url.searchParams.set("lite","1")
-  link.href=url.href
+  link.href=usingLite ? location.href : liteUrl()
   status.textContent=message+" "
   status.append(link)
 }
-start().catch(error => { showError(error.message); console.error(error) })
+start().catch(error => { showError(error.message); console.error(error) }).finally(()=>{
+  clearTimeout(slowTimer)
+  smaller.hidden=true
+})
 </script>
 </html>

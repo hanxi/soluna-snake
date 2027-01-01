@@ -1,0 +1,135 @@
+// Return a reason for Canvas so the menu can explain the decision even
+// after a cached download has cleared the loading message.
+const lite=(reason,retry=false)=>({renderer:"canvas",reason,retry})
+const isolationKey="pebble.isolating"
+export async function selectRenderer(env,params) {
+  const nav=env.navigator
+  const preference=params.get("lite")
+  if (preference==="1") return lite("当前链接指定了兼容版",true)
+  // Only an explicit data-saving preference selects the smaller download.
+  if (nav.connection?.saveData && preference!=="0") return lite("浏览器已开启节省流量",true)
+  if (!env.isSecureContext) return lite("当前页面不是安全上下文，请用 HTTPS 打开")
+  if (!nav.gpu) return lite("浏览器未提供 WebGPU")
+  let adapter
+  try { adapter=await nav.gpu.requestAdapter() }
+  catch { return lite("浏览器无法启动 WebGPU") }
+  if (!adapter) return lite("WebGPU 未找到可用的图形设备")
+  if (adapter.info?.isFallbackAdapter ?? adapter.isFallbackAdapter) {
+    return lite("WebGPU 仅提供软件渲染")
+  }
+  if (!env.crossOriginIsolated) {
+    if (/MicroMessenger/i.test(nav.userAgent)) return lite("微信内的页面未开启跨源隔离")
+    return isolate(env)
+  }
+  try { env.sessionStorage.removeItem(isolationKey) } catch {}
+  if (typeof env.SharedArrayBuffer==="undefined") return lite("浏览器未开放共享内存")
+  return {renderer:"webgpu"}
+}
+
+// A controller can be attached after navigation or belong to another
+// scope. Wait for our registration, then retry the navigation just once.
+async function isolate(env) {
+  let timer
+  try {
+    const sw=env.navigator.serviceWorker
+    if (!sw) return lite("浏览器不支持页面跨源隔离")
+    if (env.sessionStorage.getItem(isolationKey)==="1") {
+      env.sessionStorage.removeItem(isolationKey)
+      return lite("重新加载后仍未开启跨源隔离")
+    }
+    const ready=async()=>{
+      const reg=await sw.register("./isolate.js")
+      if (!reg.active) await sw.ready
+    }
+    await Promise.race([ready(),new Promise((_,reject)=>{
+      timer=setTimeout(reject,4000)
+    })])
+    env.sessionStorage.setItem(isolationKey,"1")
+    return {renderer:"reload"}
+  } catch {
+    return lite("浏览器未能开启跨源隔离")
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export function displayControls(canvas,frames,choice) {
+  const menu=document.getElementById("quality")
+  const buttons=menu.querySelectorAll("button[data-quality]")
+  const resolution=document.getElementById("resolution")
+  const reason=document.getElementById("reason")
+  const hint=document.getElementById("hint")
+  const label=document.getElementById("quality-name")
+  const renderer=choice.renderer==="canvas" ? "Canvas 兼容版" : "WebGPU 多线程"
+  let retry
+  if (choice.reason) {
+    reason.hidden=false
+    reason.textContent=choice.reason
+    if (choice.retry) {
+      retry=document.createElement("a")
+      retry.textContent="尝试 WebGPU"
+      reason.append(" · ",retry)
+    }
+  }
+  const dimensions=()=>{
+    resolution.textContent=renderer+" · "+canvas.width+" × "+canvas.height
+  }
+  new MutationObserver(dimensions).observe(canvas,{attributeFilter:["width","height"]})
+  dimensions()
+  function update() {
+    if (retry) {
+      const url=new URL(location.href)
+      url.searchParams.set("lite","0")
+      url.searchParams.set("quality",frames.quality)
+      retry.href=url.href
+    }
+    hint.textContent={
+      auto:"根据屏幕和性能平衡清晰度与流畅度",
+      low:"降低分辨率，减少耗电",
+      high:"优先保持清晰，耗电和发热可能增加"
+    }[frames.quality]
+    for (const b of buttons) {
+      const selected=b.dataset.quality===frames.quality
+      b.setAttribute("aria-pressed",selected)
+      if (selected) label.textContent=b.textContent
+    }
+  }
+  for (const b of buttons) b.onclick=()=>{
+    frames.setQuality(b.dataset.quality)
+    update()
+  }
+  update()
+  frames.onModeChange(mode=>{
+    menu.hidden=mode!=="menu"
+    if (menu.hidden) menu.open=false
+  })
+  menu.addEventListener("toggle",()=>{
+    if (!menu.open && menu.contains(document.activeElement)) canvas.focus()
+  })
+  window.addEventListener("pointerdown",e=>{
+    if (menu.open && !menu.contains(e.target)) menu.open=false
+  },true)
+  // The game also uses Space, Enter and Escape. Let the browser handle
+  // these keys while the user is operating the display menu.
+  function key(e) {
+    if (menu.hidden) return
+    if (e.key==="Escape" && menu.open) {
+      e.stopImmediatePropagation()
+      menu.open=false
+      canvas.focus()
+    } else if (menu.open && e.key.startsWith("Arrow")) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (e.type!=="keydown") return
+      const step=e.key==="ArrowRight" || e.key==="ArrowDown" ? 1 : -1
+      const current=Array.from(buttons).findIndex(b=>b.dataset.quality===frames.quality)
+      const next=buttons[(current+step+buttons.length)%buttons.length]
+      next.focus()
+      next.click()
+    } else if (menu.open || menu.contains(e.target) && ["Enter"," "].includes(e.key)) {
+      e.stopImmediatePropagation()
+    }
+  }
+  window.addEventListener("keydown",key,true)
+  window.addEventListener("keyup",key,true)
+}

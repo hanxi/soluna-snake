@@ -45,13 +45,16 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
   // Prefilter them once for small heads and markings. Bilinear sampling
   // from the full image would lose the eye glints on a phone.
   const small=Object.create(null)
-  for (const key of ["face","blink","tongue","scarf","lagoon","spots"]) {
-    const path="art/"+key+".png",source=images[path]
-    const target=surface("small/"+key,source.width/3,source.height/3)
+  function downsample(path,factor) {
+    const source=images[path]
+    const target=surface("small/"+path,source.width/factor,source.height/factor)
     target.imageSmoothingQuality="high"
     target.drawImage(source,0,0,target.canvas.width,target.canvas.height)
-    small[path]=target.canvas
+    small[path]={image:target.canvas,factor}
   }
+  for (const key of ["face","blink","tongue","scarf","lagoon","spots"]) downsample("art/"+key+".png",3)
+  for (const key of ["wordmark","online","offline","home","github","score"]) downsample("art/"+key+".png",2)
+  for (let i=0;i<=9;i++) downsample("art/"+i+".png",2)
   let audio
   function unlock() {
     try {
@@ -86,6 +89,28 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
   // Keep fine print sharp without rendering the whole world at high DPI.
   // Only the small leaderboard changes with the server's snapshot clock.
   let board,boardTick,usedBoard,pen=ctx
+  // These sprites are axis-aligned and have a fixed set of sizes. On a
+  // large canvas, filter them once at display size, then copy 1:1. Keep
+  // moving heads, rotated details and pulsing fruit on the smooth path.
+  const fixed=new Set(["fruit","brightFruit","@well","@pad","@padShadow","art/score.png","art/button.png"])
+  let cache,transform
+  function stamp(key,img,x,y,k) {
+    const id=key+k
+    let bitmap=cache[id]
+    if (!bitmap) {
+      bitmap=cache[id]=document.createElement("canvas")
+      bitmap.width=Math.round(img.width*scale*k)
+      bitmap.height=Math.round(img.height*scale*k)
+      const paint=bitmap.getContext("2d")
+      paint.imageSmoothingQuality="high"
+      paint.drawImage(img,0,0,bitmap.width,bitmap.height)
+    }
+    const m=transform ||= ctx.getTransform()
+    ctx.save()
+    ctx.resetTransform()
+    ctx.drawImage(bitmap,Math.round(x*m.a+m.e-bitmap.width/2),Math.round(y*m.d+m.f-bitmap.height/2))
+    ctx.restore()
+  }
   module.canvasGame={
     images,
     texture(key,bytes,w,h) {
@@ -103,11 +128,14 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     },
     trail(points,id) {
       // Reduce other snakes first, retaining the rim and the highlight.
-      const light=quality<1 && id!==1
-      const shade=pacing.mode==="menu" ? softShadows : light ? lightShadows : shadows
-      drawTrail(ctx,points,skins[id],light || quality===.5 ? 2 : 1,shade)
+      const reduced=pacing.mode!=="menu" && (quality<1 || pacing.quality==="low")
+      const light=reduced && id!==1
+      const soft=pacing.mode==="menu" || (!reduced && id===1)
+      const shade=soft ? softShadows : light ? noShadows : shadows
+      drawTrail(ctx,points,skins[id],light ? 3 : 1,shade)
     },
     layer(push,k,angle,x,y) {
+      transform=undefined
       if (!push) return ctx.restore()
       ctx.save()
       ctx.translate(x,y)
@@ -116,9 +144,11 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     },
     sprite(key,x,y,k) {
       const img=images[key]
+      if (cache && pacing.mode!=="menu" && fixed.has(key)) return stamp(key,img,x,y,k)
       const w=img.width*k,h=img.height*k
-      const source=useSmall && pacing.mode!=="menu" && small[key] || img
-      ctx.drawImage(source,x-w/2,y-h/2,w,h)
+      const alt=small[key]
+      const use=alt && (alt.factor===3 ? pacing.mode!=="menu" && scale<=1.25 : scale*k<.65)
+      ctx.drawImage(use ? alt.image : img,x-w/2,y-h/2,w,h)
     },
     panel(x,y,w,h,viewW,viewH,tick) {
       if (x===undefined) {
@@ -183,26 +213,26 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
   }
   // Keep logical coordinates fixed while reducing the backing store on
   // consistently slow frames. A resize must not move a held thumbstick.
-  let width,height,cssW,cssH,quality=1,chooseScale,useSmall
+  let width,height,cssW,cssH,quality=1,chooseScale,scale
   function resolution(k) {
     quality=k
     canvas.width=Math.max(1,Math.round(width*k))
     canvas.height=Math.max(1,Math.round(height*k))
-    useSmall=Math.min(canvas.width,canvas.height)<=800
-    // At the lowest setting an integer enlargement can copy whole pixels.
-    // Fractional enlargements still need filtering to avoid uneven edges.
-    const zoom=cssW*(globalThis.devicePixelRatio||1)/canvas.width
-    canvas.style.imageRendering=k===.5 && Math.abs(zoom-Math.round(zoom))<.01 ? "pixelated" : "auto"
+    scale=Math.min(canvas.width,canvas.height)/800
+    transform=undefined
+    cache=scale>=1.2 && ctx.getTransform && ctx.resetTransform ? Object.create(null) : null
+    // Bilinear filtering on cached images keeps the frame loop inexpensive.
+    ctx.imageSmoothingEnabled=true
     ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0)
   }
   function resize() {
-    const ratio=pacing.touch ? Math.min(1,pacing.pixelRatio) : pacing.pixelRatio
+    const ratio=pacing.pixelRatio
     cssW=canvas.clientWidth
     cssH=canvas.clientHeight
     boardTick=undefined
     width=Math.max(1,Math.round(cssW*ratio))
     height=Math.max(1,Math.round(cssH*ratio))
-    chooseScale=adaptiveScale(width,height)
+    chooseScale=adaptiveScale(width,height,pacing.quality)
     resolution(1)
   }
   resize()
@@ -213,7 +243,10 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     if (key==="brightFruit") target.drawImage(images["@halo"],0,0)
     target.drawImage(images["art/fruitShade.png"],6,6)
     target.drawImage(images["art/fruit.png"],6,4)
+    downsample(key,2)
   }
+  images.pulseFruit=images.brightFruit
+  small.pulseFruit=small.brightFruit
   window.addEventListener("resize",()=>{
     resize()
     dispatch("window_resize",width,height)
@@ -273,28 +306,52 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
   pacing.requestFrame(frame)
 }
 
-// Step down only on sustained misses. Hold until the menu or resize so a
-// smooth run at reduced cost doesn't repeatedly trigger expensive upgrades.
-export function adaptiveScale(width,height) {
-  const pixels=width*height
-  const floor=Math.max(.5,Math.min(.7,Math.sqrt(640000/pixels)))
-  let scale=1,elapsed=0,frames=0
+// Only Auto can change resolution in play. Avoid a lasting downgrade
+// after one busy patch, and back off if an upgrade immediately misses.
+export function adaptiveScale(width,height,quality="auto") {
+  const floor=Math.min(1,Math.max(.8,Math.sqrt(640000/(width*height))))
+  if (quality!=="auto" || floor===1) return ()=>1
+  let scale=1,elapsed=0,frames=0,stable=0,retry=6000
+  let limit=floor,previous=1,cost=0
   return (mode,dt)=>{
-    if (mode==="menu") scale=1
-    if (mode==="play" && scale>floor && pixels*scale*scale>500000 && dt>0 && dt<500) {
-      elapsed+=Math.min(dt,75)
-      frames++
-      if (elapsed>=1500) {
-        if (elapsed/frames>18.5) scale=scale===1 ? .8 : floor
-        elapsed=frames=0
+    if (mode==="menu") {
+      scale=1
+      limit=floor
+      cost=0
+      retry=6000
+    }
+    if (mode!=="play" || !(dt>0 && dt<500)) {
+      elapsed=frames=stable=0
+      return scale
+    }
+    elapsed+=Math.min(dt,75)
+    frames++
+    if (elapsed>=(cost ? 750 : 1500)) {
+      const average=elapsed/frames
+      // Software compositing can make scaling a large screen *slower*.
+      // Undo an ineffective reduction and avoid repeating it in this game.
+      if (cost && average>19 && average>=cost*.95) {
+        limit=scale=previous
+        cost=0
+      } else if (average>19 && scale>limit) {
+        cost=average
+        previous=scale
+        scale=Math.max(limit,scale-.125)
+      } else cost=0
+      stable=average<17.4 && scale<1 ? stable+elapsed : 0
+      if (stable>=retry) {
+        scale=scale<.875 ? .875 : 1
+        retry=Math.min(30000,retry*2)
+        stable=0
       }
-    } else elapsed=frames=0
+      elapsed=frames=0
+    }
     return scale
   }
 }
 
 const shadows=["#34486d0c","#34486d16","#34486d1e"]
-const lightShadows=["#34486d12","#34486d29"]
+const noShadows=[]
 const softShadows=[2,4,5,7,9,10,12,14].map(alpha=>"rgba(52,72,109,"+alpha/255+")")
 let normals=new Float32Array(0)
 
@@ -324,7 +381,7 @@ export function drawTrail(ctx,p,colors,stride=1,shade=shadows) {
     let end=start
     while (end+3<p.length && Math.abs(p[end+3]-p[end])<12 && Math.abs(p[end+4]-p[end+1])<12) end+=3
     let count=0
-    const tolerance=shade===softShadows ? .1 : .42
+    const tolerance=shade===softShadows ? .1 : stride>1 ? .7 : .42
     for (let i=start;i<=end;i=nextPoint(p,i,end,tolerance)) {
       const a=Math.max(start,i-3),b=Math.min(end,i+3)
       const x=p[b]-p[a],y=p[b+1]-p[a+1]

@@ -48,8 +48,10 @@ end
 local function draw(name,x,y,scale)
     canvas.sprite(sprites[name],x,y,scale or 1)
 end
+-- Only the final tier changes size every frame.
+local fruits={"fruit","fruit","brightFruit","pulseFruit"}
 local function food(tier,x,y,scale)
-    canvas.sprite(tier>=3 and "brightFruit" or "fruit",x,y,scale)
+    canvas.sprite(fruits[tier],x,y,scale)
 end
 local game=assert(loadfile("main.lua")){
     width=width,height=height,batch=batch,draw=draw,trail=canvas.trail,food=food,panel=canvas.panel

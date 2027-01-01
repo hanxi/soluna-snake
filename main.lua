@@ -29,9 +29,25 @@ for i=0,9 do names[#names+1]=tostring(i) end
 local image=require "soluna.image"
 local padded={}
 local assets={}
+local small={}
 for i,n in ipairs(names) do
     local path="art/"..n..".png"
     assets[i]={name=n,filename=path,x=-0.5,y=-0.5}
+end
+-- The atlas uses bilinear sampling without mipmaps. Filter the 3x artwork
+-- once before packing it, so the small eyes and markings don't shimmer.
+if not args.trail and image.resize then
+    local function downsample(name,factor)
+        local data,w,h=image.load(assert(file.load("art/"..name..".png")))
+        data,w,h=image.resize(data,w,h,1/factor)
+        local id="small_"..name
+        small[name]={id=id,factor=factor}
+        padded[#padded+1]={filename="@"..id,content=data,w=w,h=h}
+        assets[#assets+1]={name=id,filename="@"..id,x=-.5,y=-.5}
+    end
+    for _,n in ipairs{"face","blink","tongue","scarf","lagoon","spots"} do downsample(n,3) end
+    for _,n in ipairs{"wordmark","online","offline","home","github","score","fruit"} do downsample(n,2) end
+    for i=0,9 do downsample(tostring(i),2) end
 end
 -- Overlap low-opacity shadows along the centerline instead of stamping
 -- full-strength bead shadows at half-cell intervals.
@@ -62,25 +78,29 @@ local function byte(x)
     return math.min(255,math.max(0,math.floor(x+.5)))
 end
 -- All pearl layers share one alpha mask. Canvas only needs their colors.
-local skins={}
+local skins,smallSkins={},{}
 local mask,mw,mh
 if not args.trail then
     mask,mw,mh=image.load(assert(file.load("art/silk.png")))
-    -- Preserve the sampling margin when the sprite atlas trims transparency.
-    mask=mask:sub(1,3).."\1"..mask:sub(5,-2).."\1"
 end
-for id,palette in ipairs(appearance.palette) do
-    local skin={}
-    skins[id]=skin
-    for layer=0,12,id==1 and 1 or 2 do
-        local name="silk"..id.."_"..layer
-        local rgb=appearance.color(palette,layer/12)
-        local content=mask and mask:gsub("...(.)",function(alpha) return rgb..alpha end) or rgb.."\255"
-        padded[#padded+1]={filename="@"..name,content=content,w=mw or 1,h=mh or 1}
-        assets[#assets+1]={name=name,filename="@"..name,x=-.5,y=-.5}
-        skin[#skin+1]=name
+local function pearls(list,prefix,mask,w,h)
+    -- Preserve the sampling margin when the atlas trims transparency.
+    if mask then mask=mask:sub(1,3).."\1"..mask:sub(5,-2).."\1" end
+    for id,palette in ipairs(appearance.palette) do
+        local skin={}
+        list[id]=skin
+        for layer=0,12,id==1 and 1 or 2 do
+            local name=prefix..id.."_"..layer
+            local rgb=appearance.color(palette,layer/12)
+            local content=mask and mask:gsub("...(.)",function(alpha) return rgb..alpha end) or rgb.."\255"
+            padded[#padded+1]={filename="@"..name,content=content,w=w or 1,h=h or 1}
+            assets[#assets+1]={name=name,filename="@"..name,x=-.5,y=-.5}
+            skin[#skin+1]=name
+        end
     end
 end
+pearls(skins,"silk",mask,mw,mh)
+if mask and image.resize then pearls(smallSkins,"fine",image.resize(mask,mw,mh,.5)) end
 texture("halo",80,function(x,y)
     local fade=math.max(0,1-math.sqrt(x*x+y*y)/40)
     return string.char(255,154,74,byte(150*fade*fade))
@@ -242,6 +262,10 @@ function cb.mouse_button(b,state)
 end
 
 local draw=args.draw or function(n,x,y,s)
+    local alt=small[n]
+    if alt and (alt.factor==3 and not choosing and scale<=1.25 or alt.factor==2 and (s or 1)*scale<.65) then
+        n,s=alt.id,(s or 1)*alt.factor
+    end
     if not s or s==1 then
         batch:add(sprites[n],x,y)
     else
@@ -306,13 +330,16 @@ local function snake(s,h,id,t)
     if args.trail then
         args.trail(samples,count,skinID)
     else
-        local skin=skins[skinID]
-        local stride=choosing and 3 or 2
+        local fine=not choosing and scale<=1.4 and smallSkins[skinID]
+        local skin=fine or skins[skinID]
         for j=1,#skin do
+            -- Sample every point on the player's outer rim, including the
+            -- narrow tip where two-step spacing leaves visible scallops.
+            local stride=choosing and 3 or (skinID==1 and j==1) and 1 or 2
             local k=(j-1)/(#skin-1)
             k=k*(.5+.5*k)
             local texture=skin[j]
-            local scale=(1-.67*k)/32
+            local scale=(1-.67*k)/(fine and 16 or 32)
             local flat=false
             for i=1,count,stride do
                 local p=samples[i]
