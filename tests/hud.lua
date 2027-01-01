@@ -24,5 +24,10 @@ check("trial",4,"烈焰火球  ×5",true)
 check("classic",4,"烈焰火球  禁用")
 g.player.passive=0
 check("battle",7,"幻影隐身  已结束")
+g.stats.uses=1
+check("battle",8,"豌豆分裂  ×1",true)
+g.stats.uses=0
+check("trial",8,"豌豆分裂  ×0",true)
+g.stats.uses=5
 g.aim=true
 check("battle",3,"空间穿梭  取消",true)

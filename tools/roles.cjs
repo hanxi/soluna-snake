@@ -46,6 +46,7 @@ const crystal=path("M-21 -3 L-11 -15 H11 L21 -3 L0 19Z",ice,"#4fa2c2",2.4)+line(
 const tire=x=>circle(x,11,6.2,"#324865")+circle(x,11,2.8,"#d3e8f0")
 const truck=path("M-21 -13 H4 V8 H-21Z",gold,"#c78124",2)+path("M4 -7 H14 L21 0 V10 H4Z",hot,"#b54d2d",2)+path("M7 -4 H13 L17 1 H7Z","#bcf7ff")+line("M-14 -8 V2 M-6 -8 V2","#fff8b4",3)+tire(-12)+tire(12)
 const symbols=[circle(0,0,19,mint)+snake.replaceAll("#bc6915","#fff"),truck,portal,fire,bomb,circle(0,0,21,ice,"#5ec5e8",2)+snow,crystal]
+symbols.push(circle(0,0,20,"#96ed46","#257754",2.5)+path("M-17 4 Q0 23 18 -4 A18 18 0 0 1 -17 4","#4db641")+circle(-6,-8,5,"#efffc1")+circle(4,-12,2,"white"))
 symbols.forEach((body,i)=>sprite("power"+(i+1),56,body))
 // Hats sit above the menu face. In a match the face looks to the right.
 const hats=[
@@ -56,6 +57,7 @@ const hats=[
   group("rotate(10)",path("M-14 0 V-21 H14 V0Z",steel,"#253b58",1.8)+line("M-13 -6 H13","#fd7050",5)+line("M-21 0 H21","#2f476b",5)),
   group("translate(0 -6) scale(.68)",crystal)
 ]
+hats.push(path("M-19 0 Q-13 -20 10 -29 L14 -19 L8 -21 L19 0Z",violet,"#543099",2)+line("M-23 1 Q0 -5 23 1","#543099",6)+line("M-15 -5 H15","#96ed46",4)+group("translate(2 -14) scale(.6)",star))
 hats.forEach((body,i)=>sprite("hat"+(i+2),64,body))
 sprite("bubble",56,circle(0,0,24,"url(#glass)","#8ed8e7",1.8)+line("M-18 -7 Q-14 -18 -4 -19","white",2.7))
 sprite("frost",70,circle(0,0,29,"#b1f5ff88","white",2)+group("translate(16 -20) scale(.72)",snow))

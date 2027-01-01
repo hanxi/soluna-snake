@@ -4,7 +4,7 @@ local globe=require "client.globe"
 local catalog=require "shared.catalog"
 local text,button=ui.text,ui.button
 local M={}
-local causes={fire="被火球击中",bomb="进入炸弹爆炸范围",crash="撞上了蛇身"}
+local causes={pea="被豌豆击中",fire="被火球击中",bomb="进入炸弹爆炸范围",crash="撞上了蛇身"}
 local modes={classic="经典模式",battle="技能乱斗",trial="角色试用"}
 local function duration(seconds)
     return ("%02d:%02d"):format(seconds//60,seconds%60)
@@ -16,7 +16,7 @@ function M.effects(g,h)
         local x=h.x+delta(b.x-h.x,g.width)
         local y=h.y+delta(b.y-h.y,g.height)
         local left=math.max(0,b.left-g.age*60)
-        if b.kind==8 then
+        if b.kind==catalog.blastKind then
             ui.draw("nova",x,y,1.1-.6*left/18)
         elseif b.kind==5 then
             if b.left<=60 then
@@ -27,9 +27,9 @@ function M.effects(g,h)
         else
             local d=math.min(.1,g.age)*60*14
             ui.batch:layer(1,b.angle,x+math.cos(b.angle)*d,y+math.sin(b.angle)*d)
-            ui.draw("halo",-15,0,1.2)
+            if b.kind~=8 then ui.draw("halo",-15,0,1.2) end
             ui.batch:layer(1,math.pi/2,0,0)
-            ui.draw("power"..b.kind,0,0,.33)
+            ui.draw("power"..b.kind,0,0,b.kind==8 and .20 or .33)
             ui.batch:layer()
             ui.batch:layer()
         end

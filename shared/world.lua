@@ -33,7 +33,7 @@ function World:spawn(player,role,revive)
     end
     assert(#self.snakes<self.limit)
     if not role then
-        role=not player and self.mode=="battle" and math.random(1,7) or 1
+        role=not player and self.mode=="battle" and math.random(1,#catalog.roles) or 1
     end
     local p=revive and self.players[player] or fresh_player(self.time,role)
     local size=self.size

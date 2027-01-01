@@ -46,7 +46,7 @@ if endpoint then
         "bubble","frost","warning","nova"} do
         names[#names+1]=n
     end
-    for i=1,7 do
+    for i=1,#require("shared.catalog").roles do
         names[#names+1]="power"..i
         if i>1 then names[#names+1]="hat"..i end
     end

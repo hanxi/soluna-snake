@@ -35,11 +35,15 @@ for _,u in ipairs(users) do
     local p=u.a.profile
     assert(p.coins==100 and not ids[p.id])
     ids[p.id]=true
-    assert(u.a.request("recharge",103))
+    assert(u.a.request("recharge",108))
 end
 wait(function(u) return not u.a.pending end)
 for _,u in ipairs(users) do
-    assert(u.a.profile.coins==1100 and u.a.request("buy",4))
+    assert(u.a.profile.coins==10100 and u.a.request("recharge",108))
+end
+wait(function(u) return not u.a.pending end)
+for _,u in ipairs(users) do
+    assert(u.a.profile.coins==20100 and u.a.request("buy",4))
 end
 wait(function(u) return not u.a.pending end)
 for i,u in ipairs(users) do

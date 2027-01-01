@@ -106,6 +106,15 @@ function M.kill(w,s,killer,cause)
     if p and p.snake==killer and killer~=s then p.kills=p.kills+1 end
 end
 
+-- Halve the angular offset each generation to spread the peas across a fan.
+local function splitPea(w,b,generation)
+    local angle=math.atan(b.dy,b.dx)
+    local offset=0.6/2^(generation-1)
+    b.dx,b.dy=math.cos(angle-offset),math.sin(angle-offset)
+    w.shots[#w.shots+1]={id=w:id(),kind=b.kind,owner=b.owner,x=b.x,y=b.y,
+        dx=math.cos(angle+offset),dy=math.sin(angle+offset),born=b.born,ends=b.ends}
+end
+
 function M.step(w)
     for i=#w.shots,1,-1 do
         local b=w.shots[i]
@@ -127,15 +136,18 @@ function M.step(w)
                             s.boost,s.frozen=false,true
                         end
                     else
-                        M.kill(w,s,b.owner,bomb and "bomb" or "fire")
+                        M.kill(w,s,b.owner,bomb and "bomb" or b.kind==8 and "pea" or "fire")
                     end
                     if not bomb then remove=true break end
                 end
             end
         end
+        if not remove and b.kind==8 and age>0 and age%6==0 and age<=42 then
+            splitPea(w,b,age//6)
+        end
         if remove then
             if bomb then
-                w.blasts[#w.blasts+1]={id=b.id,x=b.x,y=b.y,kind=8,ends=w.time+18}
+                w.blasts[#w.blasts+1]={id=b.id,x=b.x,y=b.y,kind=catalog.blastKind,ends=w.time+18}
             end
             table.remove(w.shots,i)
         end

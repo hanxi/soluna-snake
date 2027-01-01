@@ -12,6 +12,7 @@ local errors={EXPIRED="本机凭据已失效",BAD_NAME="昵称限 1 到 12 个�
 
 local function detail(r)
     if r.duration then return "开局自动生效  ·  "..(r.duration//60).." 分钟" end
+    if r.uses==1 then return "每局 1 次" end
     if r.uses then return "每局 "..r.uses.." 次  ·  冷却 "..r.cooldown.." 秒" end
     return "初始角色  ·  永久拥有"
 end
@@ -215,8 +216,8 @@ return function(account)
         end
         local ids=list()
         for i,id in ipairs(ids) do
-            local x=(i-(#ids+1)/2)*90
-            ui.target("role"..id,x,-132,85,85)
+            local x=(i-(#ids+1)/2)*84
+            ui.target("role"..id,x,-132,84,84)
             box(x,-132,78,78,selected==id and ui.hot or ui.line,39)
             box(x,-132,70,70,a.owned(id) and ui.white or ui.blue,35)
             ui.draw("power"..id,x,-132,.35)

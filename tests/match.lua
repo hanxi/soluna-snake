@@ -35,7 +35,7 @@ local function start(a,wire)
     return g
 end
 local a,b=user(),user()
-request(b,"recharge",106)
+for _=1,2 do request(b,"recharge",108) end
 request(b,"buy",2)
 request(b,"equip",2)
 assert(b.profile.coins==100 and b.profile.equipped==2)
@@ -65,7 +65,8 @@ local function approach()
 end
 wait(approach)
 local old=victim.life
-assert(victim.stats.cause=="crash" and truck.stats.kills==1)
+assert(victim.stats.cause=="crash")
+wait(function() return truck.stats.kills==1 end)
 victim.toggle()
 victim.send{respawn=old}
 wait(function() return not victim.dead and victim.life~=old and a.profile.coins==90 end)
@@ -74,7 +75,8 @@ request(a,"profile")
 assert(a.profile.coins==90)
 wait(approach)
 local s=victim.stats
-assert(s.revives==1 and truck.stats.kills==2)
+assert(s.revives==1)
+wait(function() return truck.stats.kills==2 end)
 victim.finish()
 victim.send{finish=victim.life}
 wait(function() return victim.result end)

@@ -17,13 +17,14 @@
 
 | 角色 | 蛇币 | 技能乱斗中的能力 |
 | --- | ---: | --- |
-| <img src="art/power1.png" width="28" alt=""> 普通小蛇 | 0 | 吃果实成长，初始拥有 |
-| <img src="art/power2.png" width="28" alt=""> 货车小贪吃蛇 | 5000 | 开局 3 分钟撞蛇不死，其他蛇撞你会死，仍可被技能击中 |
-| <img src="art/power3.png" width="28" alt=""> 黑洞小蛇 | 1500 | 选择视野内空地，整条蛇瞬移，10 次 |
-| <img src="art/power4.png" width="28" alt=""> 火龙小蛇 | 1000 | 沿前进方向发射火球，击杀第一个命中的目标，5 次 |
-| <img src="art/power5.png" width="28" alt=""> 炸弹小蛇 | 1000 | 向前投弹，落地 1 秒后爆炸，击杀圈内敌人，5 次 |
-| <img src="art/power6.png" width="28" alt=""> 雪人小蛇 | 2500 | 发射雪球，冻结命中目标 10 秒，10 枚 |
-| <img src="art/power7.png" width="28" alt=""> 透明小蛇 | 6000 | 开局自动隐身 5 分钟，其他蛇看不到你，技能打不到你，仍要避开蛇身 |
+| <img src="art/power1.png" width="28" alt=""> 普通小蛇 | 20000 | 吃果实成长，初始拥有 |
+| <img src="art/power2.png" width="28" alt=""> 货车小贪吃蛇 | 20000 | 开局 3 分钟撞蛇不死，其他蛇撞你会死，仍可被技能击中 |
+| <img src="art/power3.png" width="28" alt=""> 黑洞小蛇 | 20000 | 选择视野内空地，整条蛇瞬移，10 次 |
+| <img src="art/power4.png" width="28" alt=""> 火龙小蛇 | 20000 | 沿前进方向发射火球，击杀第一个命中的目标，5 次 |
+| <img src="art/power5.png" width="28" alt=""> 炸弹小蛇 | 20000 | 向前投弹，落地 1 秒后爆炸，击杀圈内敌人，5 次 |
+| <img src="art/power6.png" width="28" alt=""> 雪人小蛇 | 20000 | 发射雪球，冻结命中目标 10 秒，10 枚 |
+| <img src="art/power7.png" width="28" alt=""> 透明小蛇 | 20000 | 开局自动隐身 5 分钟，其他蛇看不到你，技能打不到你，仍要避开蛇身 |
+| <img src="art/power8.png" width="28" alt=""> 法术小蛇 | 20000 | 每局发射一次豌豆，每次分裂数量翻倍，最多 128 颗，每颗击杀一个目标 |
 
 网页版自动选择 WebGPU 或 Canvas，可在首页左下角切换画质。详见[浏览器兼容模式](docs/online.md#浏览器兼容模式)。右下角的 GitHub 按钮打开[项目仓库](https://github.com/hanxi/soluna-snake)。
 

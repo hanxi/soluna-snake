@@ -1,5 +1,5 @@
 -- Shared by the menu, Canvas and the native sprite renderer.
-local M={roleSkin={1,5,4,9,8,1,1}}
+local M={roleSkin={1,5,4,9,8,1,1,3}}
 
 -- Rim and midtone. Use a cool shadow on the white player so it stays
 -- distinct from the pale board even on small screens.
