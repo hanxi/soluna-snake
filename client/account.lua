@@ -27,13 +27,13 @@ return function(url,codec,ca,guest,save)
         if not reply then return disconnect() end
         deadline,ping=clock+22,clock+12
         if reply.action=="login" then
-            if reply.error then
-                a.error=reply.error
-                return disconnect()
-            end
             if reply.guest then
                 a.guest=reply.guest
                 a.unsaved=not pcall(save,a.guest)
+            end
+            if reply.error then
+                a.error=reply.error
+                return disconnect()
             end
             a.error,a.ready,attempts=nil,true,0
             a.profile,a.packs,a.roles,a.mock=reply.profile,reply.packs,reply.roles,reply.mock

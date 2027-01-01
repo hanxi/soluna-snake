@@ -1,6 +1,6 @@
 # Pebble Snake 联机指南
 
-[SkyExt](https://github.com/hanxi/skyext/commit/33f204d88129e955e2e5102b8bed5a56856ae2e4) 以 `single_node = true` 启动。一个 Skynet 进程负责游客、资产、网关和房间，MongoDB 保存长期数据。这个配置只运行一个游戏实例，不需要 etcd 和 Redis。房间和恢复令牌只在进程内存在。
+[SkyExt](https://github.com/hanxi/skyext/commit/46caed4896ec513e73ad13bd87f398b24f16c3a9) 以 `single_node = true` 启动。一个 Skynet 进程负责游客、资产、网关和房间，MongoDB 保存长期数据。这个配置只运行一个游戏实例，不需要 etcd 和 Redis。房间和恢复令牌只在进程内存在。
 
 ## 本地启动
 
@@ -106,6 +106,8 @@ node tests/browser.mjs
 [测试脚本](../tools/test-online.sh) 在构建目录编译 SkyExt 和网络模块，检查 ORM 基线，默认在回环地址用一次性 MongoDB 运行测试。设置 `MONGO_HOST` 和 `MONGO_PORT` 可以指定独立测试库，脚本会写入模拟账号与订单，请勿指向正式库。网关测试端口默认 18286，可用 `PORT` 覆盖。
 
 [技能测试](../tests/combat.lua) 检查角色、冷却、穿边、复活和状态时长。[视野测试](../tests/interest.lua) 检查地图四角、长蛇、重新进入视野和小地图投影。[账号测试](../tests/accounts.lua) 覆盖登录、改名、购买、重复请求和试用隔离。[双人测试](../tests/match.lua) 驱动两条蛇实际对撞，重复发送复活与结算请求，再核对余额和最高长度榜。原来的单机、转向、快照、抖动、排名与满房测试一并运行。
+
+[并发测试](../tests/concurrent.lua) 让 17 名游客同时注册、模拟充值并购买角色，核对每人的余额和归属，再检查 16 人满房后的分房与视野同步。
 
 ## 浏览器兼容模式
 

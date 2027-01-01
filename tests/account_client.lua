@@ -51,4 +51,11 @@ assert(connections==n and not b.ready and b.guest==saved)
 b.retry(true)
 b.update(.1)
 assert(not outgoing[#outgoing].account.guest and writes==1)
+local retry=start("test",codec,nil,nil,save)
+events[1]={action="login",guest=token,error="STORAGE"}
+retry.update(0)
+assert(not retry.ready and retry.guest==token and writes==2)
+events[1]={action="login",profile=first}
+retry.update(1)
+assert(outgoing[#outgoing].account.guest==token and retry.ready and writes==2)
 print("local credential only, order retry, duplicate press and explicit guest reset passed")

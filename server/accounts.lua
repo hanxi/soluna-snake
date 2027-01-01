@@ -17,8 +17,8 @@ function M.identify(token)
 end
 
 function M.call(id,cmd,...)
-    local ok,result,reason=router.call("player",id,cmd,...)
-    if not ok then return nil,"STORAGE" end
+    local called,ok,result,reason=pcall(router.call,"player",id,cmd,...)
+    if not called or not ok then return nil,"STORAGE" end
     return result,reason
 end
 
@@ -44,7 +44,12 @@ local function login(guest)
         if not id then return nil,err end
     else id,issued=register() end
     local answer,err=M.call(id,"login")
-    if not answer then return nil,err end
+    if not answer then
+        -- Registration is already durable. Let the client retry loading this
+        -- same guest if the entity or its initial credit is temporarily unavailable.
+        if issued then return {guest=issued,error=err or "STORAGE"} end
+        return nil,err
+    end
     answer.guest,answer.roles,answer.packs=issued,catalog.roles,catalog.packs
     answer.mock=os.getenv("MOCK_RECHARGE")~="0"
     return answer

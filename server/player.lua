@@ -63,6 +63,7 @@ end
 function H.profile(e) return {profile=profile(e)} end
 
 function H.login(e)
+    flush(e)
     local now=os.time()
     local day=(now+8*3600)//86400
     local p=e.data
