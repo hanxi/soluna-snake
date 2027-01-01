@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#364879"/><stop offset="1" stop-color="#132447"/></linearGradient>
+  <linearGradient id="mint" x2=".25" y2="1"><stop stop-color="#a4fff0"/><stop offset="1" stop-color="#15c2b4"/></linearGradient>
+  <path id="coil" d="M359 349 C414 389 299 405 205 393 C98 379 113 271 210 268 L301 268 C404 268 390 146 303 146 L220 146"/>
+ </defs>
+ <rect width="512" height="512" fill="url(#sky)"/>
+ <g stroke-linecap="round" fill="none">
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#coil" stroke="#087e91" stroke-width="78" transform="translate(0 10)"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#coil" stroke="url(#mint)" stroke-width="78"/>
+ </g>
+ <rect x="105" y="83" width="173" height="136" rx="66" fill="url(#mint)" transform="rotate(-10 190 150)"/>
+ <g fill="#203054"><ellipse cx="145" cy="146" rx="11" ry="18"/><ellipse cx="213" cy="135" rx="11" ry="18"/></g>
+ <path d="M165 174q18 15 36-6" stroke="#203054" stroke-linecap="round" fill="none" stroke-width="8"/>
+ <g fill="#ff8782"><ellipse cx="135" cy="177" rx="14" ry="8"/><ellipse cx="233" cy="159" rx="14" ry="8"/></g>
+ <circle cx="105" cy="282" r="39" fill="#ff8145"/>
+ <path d="M105 246Q99 211 146 218Q139 251 105 246" fill="#bbf369"/>
+ <circle cx="92" cy="268" r="9" fill="#ffde93"/>
+ <path d="M410 226l7 21 20 7-20 7-7 21-7-21-20-7 20-7z" fill="#fff1ac"/>
+</svg>

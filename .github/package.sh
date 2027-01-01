@@ -24,6 +24,10 @@ if [[ -n "$SNAKE_WS" ]]; then
 fi
 bash .github/web.sh
 (cd "$RUNNER_TEMP/game" && zip -qr "$out/soluna-snake-web.zip" .)
+bash tools/wechat.sh
+node tests/wechat.cjs "$RUNNER_TEMP/wechat" ${SNAKE_WS:+online}
+(cd "$RUNNER_TEMP" && zip -qr "$out/soluna-snake-wechat.zip" wechat)
+zip -q "$out/soluna-snake-wechat.zip" web/icons/512.png
 mkdir "$RUNNER_TEMP/desktop"
 bash tools/assets.sh "$RUNNER_TEMP/native-package"
 (cd "$RUNNER_TEMP/native-package" && zip -qr "$RUNNER_TEMP/desktop/main.zip" .)

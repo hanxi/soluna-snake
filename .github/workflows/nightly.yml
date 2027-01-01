@@ -6,6 +6,7 @@ on:
 
 env:
   SNAKE_WS: ${{ vars.SNAKE_WS }}
+  WECHAT_APPID: ${{ vars.WECHAT_APPID }}
 permissions:
   contents: read
 concurrency:
@@ -54,7 +55,7 @@ jobs:
         with:
           soluna_path: engine
           target: android
-      - name: Verify Android and package desktop and Web
+      - name: Verify Android and package desktop, Web and WeChat
         env:
           APK: ${{ steps.android.outputs.SOLUNA_PATH }}
           GH_TOKEN: ${{ github.token }}

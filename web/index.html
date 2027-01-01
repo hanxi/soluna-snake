@@ -2,7 +2,10 @@
 <html lang="zh">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#e5eaf2">
+<meta name="theme-color" content="#203054">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/180.png">
+<link rel="icon" href="./icons/192.png">
 <title>贪吃蛇大冒险 · Soluna</title>
 <style>
 body{margin:0;display:grid;place-items:center;height:100vh;height:100dvh;background:#e5eaf2}
@@ -107,6 +110,23 @@ async function start() {
   const [frames,{selectRenderer,displayControls}]=await Promise.all([
     import("./frames.js"+version),import("./display.js"+version)
   ])
+  const sw=navigator.serviceWorker
+  if (sw && window.isSecureContext) {
+    const checkVersion=()=>sw.controller?.postMessage("revision")
+    sw.addEventListener("controllerchange",checkVersion)
+    sw.addEventListener("message",event=>{
+      const next=event.data?.pebbleRevision
+      if (event.source===sw.controller && next && version!=="?v="+next) {
+        frames.reloadOnMenu()
+      }
+    })
+    checkVersion()
+    sw.register("./isolate.js",{updateViaCache:"none"}).then(reg=>{
+      const update=()=>{ if (!document.hidden) reg.update().catch(()=>{}) }
+      document.addEventListener("visibilitychange",update)
+      setInterval(update,30*60*1000)
+    }).catch(error=>console.warn("离线缓存不可用",error))
+  }
   const choice=await selectRenderer(window,new URLSearchParams(location.search))
   if (choice.renderer==="reload") {
     location.reload()

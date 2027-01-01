@@ -1,0 +1,6 @@
+{
+  "appid": "touristappid",
+  "projectname": "PebbleSnake",
+  "compileType": "game",
+  "setting": {"es6": true, "minified": true}
+}
