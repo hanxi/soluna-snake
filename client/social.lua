@@ -108,16 +108,23 @@ local function layout(g,w,h)
     end
     local width=full and math.min(416,w/2-56) or 300
     width=math.floor(width)
-    local row=full and math.min(46,math.floor((h-208)/#rows)) or 40
+    -- Leave room for the card shadow even in a full landscape room.
+    local row=full and math.min(46,math.floor((h-224)/#rows)) or 40
     return w-width-28,146,width,62+row*#rows,row,rows
 end
 function M.hit(g,x,y,w,h)
     local left,top,width,height=layout(g,w,h)
     return left and x>=left and x<=left+width and y>=top and y<=top+height
 end
-function M.board(batch,g,w,h)
+function M.board(batch,g,w,h,panel)
+    if g.tick and (g.state=="connecting" or g.age>=.6) then
+        local status=g.state=="connecting" and "正在重连" or "等待同步"
+        card(batch,w/2-62,51,168,50,0xf5edf2fa)
+        label(batch,status,w/2-62,51,168,50,25,orange,"C")
+    end
     local x,y,width,height,row,rows=layout(g,w,h)
     if not x then return end
+    if panel and not panel(x,y,width+4,height+6,w,h,g.tick) then return end
     card(batch,x+3,y+5,width,height,0x27506888)
     card(batch,x,y,width,height,g.expanded and 0xfaedf2fa or 0xe9edf2fa)
     label(batch,"排行榜",x+16,y+3,112,46,26,ink,"L")
@@ -137,6 +144,7 @@ function M.board(batch,g,w,h)
         label(batch,name,x+52,top,width-138,row,size,color,"L")
         label(batch,score,x+width-99,top,84,row,#tostring(score)>5 and 17 or 22,color,"R")
     end
+    if panel then panel() end
 end
 function M.tags(batch,g,head,cx,cy)
     local shown={}

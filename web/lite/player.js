@@ -1,13 +1,14 @@
 // Canvas adapter for the same game files embedded in the single-threaded build.
-export async function play(canvas, status, version) {
-  const {default: create} = await import("./lite.js" + version)
+export async function play(canvas, status, create, wasmBinary, pacing) {
   const ctx = canvas.getContext("2d", {alpha:false})
   if (!ctx) throw Error("当前浏览器无法创建画布，请在系统浏览器打开")
   const images = Object.create(null)
   const sounds = new Map()
+  const skins = []
   const module = await create({
-    locateFile: file => file + version,
+    wasmBinary,
     print(line) {
+      if (pacing.activity(line)) return
       if (line !== "[Pebble] nickname saved") return console.log(line)
       try {
         localStorage.setItem("pebble.nickname",module.FS.readFile("/nickname",{encoding:"utf8"}))
@@ -53,6 +54,7 @@ export async function play(canvas, status, version) {
       if (audio.state==="suspended") audio.resume()
     } catch {}
   }
+  pacing.suspendInBackground(()=>[audio])
   const input=document.createElement("input")
   input.maxLength=12
   input.placeholder="输入昵称"
@@ -70,13 +72,27 @@ export async function play(canvas, status, version) {
     input.hidden=true
     dispatch("nickname",0,0,input.value)
   }
+  // Keep fine print sharp without rendering the whole world at high DPI.
+  // Only the small leaderboard changes with the server's snapshot clock.
+  let board,boardTick,usedBoard,pen=ctx
   module.canvasGame={
     images,
     texture(key,bytes,w,h) {
+      // The pearl textures are solid discs. Keep their exact layer colors.
+      const silk=/^@silk(\d+)_/.exec(key)
+      if (silk) {
+        const colors=skins[silk[1]] ||= []
+        colors.push("rgb("+bytes.subarray(0,3).join(",")+")")
+        return
+      }
       const target=surface(key,w,h)
       const data=target.createImageData(w,h)
       data.data.set(bytes)
       target.putImageData(data,0,0)
+    },
+    trail(points,id) {
+      // Keep the outline and brightest highlight even at half resolution.
+      drawTrail(ctx,points,skins[id],quality===.5 ? 2 : 1)
     },
     layer(push,k,angle,x,y) {
       if (!push) return ctx.restore()
@@ -90,7 +106,34 @@ export async function play(canvas, status, version) {
       const w=img.width*k,h=img.height*k
       ctx.drawImage(img,x-w/2,y-h/2,w,h)
     },
+    panel(x,y,w,h,viewW,viewH,tick) {
+      if (x===undefined) {
+        pen=ctx
+        return
+      }
+      usedBoard=true
+      if (!board) {
+        board=document.createElement("canvas")
+        board.style.cssText="position:absolute;pointer-events:none"
+        canvas.after(board)
+      }
+      const k=Math.min(2,globalThis.devicePixelRatio||1)
+      const width=Math.ceil(w*cssW/viewW*k),height=Math.ceil(h*cssH/viewH*k)
+      if (board.hidden || boardTick===undefined || board.width!==width || board.height!==height) {
+        board.hidden=false
+        board.width=width
+        board.height=height
+        Object.assign(board.style,{left:x*cssW/viewW+"px",top:y*cssH/viewH+"px",
+          width:w*cssW/viewW+"px",height:h*cssH/viewH+"px"})
+        board.getContext("2d").setTransform(width/w,0,0,height/h,-x*width/w,-y*height/h)
+      } else if (boardTick===tick) return false
+      boardTick=tick
+      pen=board.getContext("2d")
+      pen.clearRect(x,y,w,h)
+      return true
+    },
     label(text,x,y,w,h,size,color,align) {
+      const ctx=pen
       ctx.fillStyle="#"+((color<<8|color>>>24)>>>0).toString(16).padStart(8,"0")
       if (!size) return ctx.fillRect(x,y,w,h)
       ctx.textBaseline="middle"
@@ -124,21 +167,50 @@ export async function play(canvas, status, version) {
       status.textContent="游戏运行中断，请刷新页面重试"
     }
   }
+  // Keep logical coordinates fixed while reducing the backing store on
+  // consistently slow frames. A resize must not move a held thumbstick.
+  let width,height,cssW,cssH,quality=1,chooseScale
+  function resolution(k) {
+    quality=k
+    canvas.width=Math.max(1,Math.round(width*k))
+    canvas.height=Math.max(1,Math.round(height*k))
+    // At the lowest setting an integer enlargement can copy whole pixels.
+    // Fractional enlargements still need filtering to avoid uneven edges.
+    const zoom=cssW*(globalThis.devicePixelRatio||1)/canvas.width
+    canvas.style.imageRendering=k===.5 && Math.abs(zoom-Math.round(zoom))<.01 ? "pixelated" : "auto"
+    ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0)
+  }
   function resize() {
-    const ratio=Math.min(2,devicePixelRatio||1)
-    canvas.width=Math.max(1,Math.round(canvas.clientWidth*ratio))
-    canvas.height=Math.max(1,Math.round(canvas.clientHeight*ratio))
+    const ratio=pacing.touch ? Math.min(1,pacing.pixelRatio) : pacing.pixelRatio
+    cssW=canvas.clientWidth
+    cssH=canvas.clientHeight
+    boardTick=undefined
+    width=Math.max(1,Math.round(cssW*ratio))
+    height=Math.max(1,Math.round(cssH*ratio))
+    chooseScale=adaptiveScale(width,height)
+    resolution(1)
   }
   resize()
-  if (!module._boot(canvas.width,canvas.height)) throw Error("游戏启动失败，请在系统浏览器打开")
+  if (!module._boot(width,height)) throw Error("游戏启动失败，请在系统浏览器打开")
+  // Scale the fruit, shadow and glow together, including the pulse.
+  for (const key of ["fruit","brightFruit"]) {
+    const target=surface(key,80,80)
+    if (key==="brightFruit") target.drawImage(images["@halo"],0,0)
+    target.drawImage(images["art/fruitShade.png"],6,6)
+    target.drawImage(images["art/fruit.png"],6,4)
+  }
   window.addEventListener("resize",()=>{
     resize()
-    dispatch("window_resize",canvas.width,canvas.height)
+    dispatch("window_resize",width,height)
   })
   let pointer=null
+  window.addEventListener("blur",()=>{
+    pointer=null
+    dispatch("blur")
+  })
   function point(type,e) {
     const r=canvas.getBoundingClientRect()
-    dispatch(type,(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height)
+    dispatch(type,(e.clientX-r.left)*width/r.width,(e.clientY-r.top)*height/r.height)
   }
   canvas.onpointerdown=e=>{
     if (pointer!==null || e.button!==0) return
@@ -171,11 +243,88 @@ export async function play(canvas, status, version) {
   window.addEventListener("keydown",key)
   window.addEventListener("keyup",key)
   status.textContent=""
+  let last
   function frame(time) {
+    const next=chooseScale(pacing.mode,time-last)
+    last=time
+    if (next!==quality) resolution(next)
     ctx.fillStyle="#e5eaf2"
-    ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.fillRect(0,0,width,height)
+    usedBoard=false
     dispatch("frame",time)
-    if (running) requestAnimationFrame(frame)
+    if (board && !usedBoard && !board.hidden) board.hidden=true
+    if (running) pacing.requestFrame(frame)
   }
-  requestAnimationFrame(frame)
+  pacing.requestFrame(frame)
+}
+
+// Step down only on sustained misses. Hold until the menu or resize so a
+// smooth run at reduced cost doesn't repeatedly trigger expensive upgrades.
+export function adaptiveScale(width,height) {
+  const pixels=width*height
+  const floor=Math.max(.5,Math.min(.7,Math.sqrt(640000/pixels)))
+  let scale=1,elapsed=0,frames=0
+  return (mode,dt)=>{
+    if (mode==="menu") scale=1
+    if (mode==="play" && scale>floor && pixels*scale*scale>500000 && dt>0 && dt<500) {
+      elapsed+=Math.min(dt,75)
+      frames++
+      if (elapsed>=1500) {
+        if (elapsed/frames>18.5) scale=scale===1 ? .8 : floor
+        elapsed=frames=0
+      }
+    } else elapsed=frames=0
+    return scale
+  }
+}
+
+// Sweep each pearl layer along the centerline, with round caps and a
+// tapered tail. Split at gaps left by viewport culling or a wrapped map.
+const shadows=["#34486d0c","#34486d16","#34486d1e"]
+let normals=new Float32Array(0)
+function drawTrail(ctx,p,colors,stride) {
+  if (normals.length<p.length) normals=new Float32Array(p.length*2)
+  let start=0
+  while (start<p.length) {
+    let end=start
+    while (end+3<p.length && Math.abs(p[end+3]-p[end])<12 && Math.abs(p[end+4]-p[end+1])<12) end+=3
+    let count=0
+    for (let i=start;i<=end;i+=3) {
+      const a=Math.max(start,i-3),b=Math.min(end,i+3)
+      // In the uniform middle, omit alternate samples that lie within
+      // a quarter pixel of the chord. Keep both caps and tight turns.
+      if (i>start && i<end && i%6 && p[i+2]===20 && p[a+2]===20 && p[b+2]===20 &&
+          Math.abs(p[a]+p[b]-2*p[i])+Math.abs(p[a+1]+p[b+1]-2*p[i+1])<.5) continue
+      const x=p[b]-p[a],y=p[b+1]-p[a+1]
+      const length=Math.sqrt(x*x+y*y)||1
+      normals[count++]=y/length
+      normals[count++]=-x/length
+      normals[count++]=i
+    }
+    const first=Math.atan2(normals[1],normals[0])
+    const last=Math.atan2(normals[count-2],normals[count-3])
+    // Fade the cast shadow outwards with the same contours. This avoids
+    // hundreds of overlapping, scaled, translucent bitmaps on long snakes.
+    for (let j=-shadows.length;j<colors.length;j+=(j<0 ? 1 : stride)) {
+      const k=j/(colors.length-1)
+      const scale=j<0 ? .69-.205*j : 1-.67*k
+      const ox=j<0 ? -.215 : .26*k,oy=j<0 ? -.265 : .44*k
+      ctx.fillStyle=j<0 ? shadows[j+shadows.length] : colors[j]
+      ctx.beginPath()
+      for (let n=0;n<count;n+=3) {
+        const i=normals[n+2],r=p[i+2]
+        ctx.lineTo(p[i]+r*(normals[n]*scale-ox),p[i+1]+r*(normals[n+1]*scale-oy))
+      }
+      const tail=p[end+2]
+      ctx.arc(p[end]-ox*tail,p[end+1]-oy*tail,tail*scale,last,last+Math.PI)
+      for (let n=count-6;n>=0;n-=3) {
+        const i=normals[n+2],r=p[i+2]
+        ctx.lineTo(p[i]-r*(normals[n]*scale+ox),p[i+1]-r*(normals[n+1]*scale+oy))
+      }
+      const head=p[start+2]
+      ctx.arc(p[start]-ox*head,p[start+1]-oy*head,head*scale,first+Math.PI,first+2*Math.PI)
+      ctx.fill()
+    }
+    start=end+3
+  }
 }

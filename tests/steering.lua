@@ -87,7 +87,7 @@ print("steering, map seam, prediction timeout and respawn passed")
 local stale=rules.snake(180,200,0,4)
 local prevX,prevY=position()
 for frame=1,36 do
-    g.steer(0,1)
+    g.steer(.01*math.sin(frame),1)
     if frame%6==0 then
         stale.body[1].x=180+4*frame
         queue[1]=snapshot(stale,114+frame,3)
@@ -99,3 +99,39 @@ for frame=1,36 do
 end
 assert(#g.pending>=8 and prevY>300)
 print("delayed acknowledgements passed")
+
+-- A short outage should still allow local turns after 400 ms.
+for _=1,27 do g.update(1/60) end
+local before=g.player.body[1]
+g.steer(1,0)
+g.update(1/60)
+assert(g.player.body[1]~=before and g.player.dx>0)
+
+-- Remote motion crosses the seam, coasts for 50 ms, then holds.
+local function remote(tick,x,base)
+    local msg=snapshot(rules.snake(100,200,0,4),tick,4)
+    msg.state.base=base
+    msg.state.snakes[2]=snapshot(rules.snake(x,200,0,4),tick,5).state.snakes[1]
+    return msg
+end
+queue[1]=remote(156,3996)
+g.update(0)
+local function remoteX() return g.snakes[2].body[1].x end
+assert(remoteX()==-4)
+g.update(.1)
+g.update(.025)
+assert(math.abs(remoteX()-2)<.001)
+g.update(.1)
+assert(math.abs(remoteX()-8)<.001)
+queue[1]=remote(162,20,156)
+g.update(0)
+assert(math.abs(remoteX()-8)<.001)
+queue[1]=remote(168,44,162)
+g.update(.05)
+-- Back-to-back packets should not compress 150 ms of motion into 100 ms.
+assert(math.abs(remoteX()-20)<.001)
+g.update(.05)
+assert(remoteX()==32)
+g.update(.05)
+assert(remoteX()==44)
+print("short outage and remote jitter passed")

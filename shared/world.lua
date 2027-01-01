@@ -51,9 +51,35 @@ function World:remove(id)
     end
 end
 
+-- Food is stationary. Index the few moving heads into the cells they can
+-- reach, preserving snake order so ties still go to the same player.
+local cell=100
+local columns=size//cell
+local reach=rules.maxReach
+local function bucket(x,y)
+    return (y%columns)*columns+x%columns
+end
+local function nearby(snakes,dead)
+    local grid={}
+    for _,s in ipairs(snakes) do
+        if not dead[s] then
+            local h=s.body[1]
+            for y=(h.y-reach)//cell,(h.y+reach)//cell do
+                for x=(h.x-reach)//cell,(h.x+reach)//cell do
+                    local key=bucket(x,y)
+                    local list=grid[key] or {}
+                    list[#list+1]=s
+                    grid[key]=list
+                end
+            end
+        end
+    end
+    return grid
+end
+
 function World:feed(x,y,tier,expires)
     if #self.food<2048 then
-        self.food[#self.food+1]={id=self:id(),x=x,y=y,tier=tier,expires=expires}
+        self.food[#self.food+1]={id=self:id(),x=x,y=y,tier=tier,expires=expires,cell=bucket(x//cell,y//cell)}
     end
 end
 
@@ -79,23 +105,25 @@ function World:step()
     end
     local dead={}
     for _,s in ipairs(self.snakes) do dead[s]=rules.crashed(s,self.snakes,distance) end
+    local heads=nearby(self.snakes,dead)
     for i=#self.food,1,-1 do
         local f=self.food[i]
-        local kind=rules.foodTypes[f.tier]
-        local best,winner=(19+13*kind.scale)^2
-        if not f.expires or f.expires>self.time then
-            for _,s in ipairs(self.snakes) do
-                if not dead[s] then
-                    local d=distance(s.body[1],f)
-                    if d<best then winner,best=s,d end
-                end
-            end
-        else table.remove(self.food,i) end
-        if winner then
-            winner.score=winner.score+kind.points
-            if winner.player then self.players[winner.player].scored=self.time end
-            winner.length=math.min(4096,winner.length+11*kind.points/10)
+        local candidates=heads[f.cell]
+        if f.expires and f.expires<=self.time then
             table.remove(self.food,i)
+        elseif candidates then
+            local kind=rules.foodTypes[f.tier]
+            local best,winner=kind.reach2
+            for _,s in ipairs(candidates) do
+                local d=distance(s.body[1],f)
+                if d<best then winner,best=s,d end
+            end
+            if winner then
+                winner.score=winner.score+kind.points
+                if winner.player then self.players[winner.player].scored=self.time end
+                winner.length=math.min(4096,winner.length+11*kind.points/10)
+                table.remove(self.food,i)
+            end
         end
     end
     for i=#self.snakes,1,-1 do

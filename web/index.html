@@ -7,16 +7,16 @@
 <style>
 body{margin:0;display:grid;place-items:center;height:100vh;height:100dvh;background:#e5eaf2}
 main{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden}
-canvas{display:block;width:100%!important;height:100%!important;touch-action:none;outline:none;
-}
+#canvas{display:block;width:100%!important;height:100%!important;touch-action:none;outline:none}
 </style>
 <main>
 <canvas id="canvas" width="480" height="660" tabindex="0"></canvas>
 </main>
-<output style="position:fixed;top:45%;width:100%;text-align:center;color:#385074">正在加载 Soluna…</output>
+<output role="status" style="position:fixed;top:45%;width:100%;text-align:center;color:#385074">正在加载 Soluna…</output>
 <script type="module">
 const status = document.querySelector("output")
 const canvas = document.querySelector("canvas")
+let usingLite=false
 // Soluna already unlocks Web Audio on touchend and click.
 window.addEventListener("keydown", () => {
   const audio = window.miniaudio
@@ -25,16 +25,48 @@ window.addEventListener("keydown", () => {
 async function start() {
   if (!window.WebAssembly) throw Error("当前浏览器缺少 WebAssembly，请在系统浏览器中打开")
   const version=location.search
-  async function lite() {
-    status.textContent="正在加载兼容版…"
-    const {play}=await import("./player.js"+version)
-    return play(canvas,status,version)
+  // Load the selected runtime and its data in parallel. Report progress on
+  // the largest file without buffering a second copy of the download.
+  function load(name) {
+    return new Promise((resolve,reject)=>{
+      const request=new XMLHttpRequest()
+      request.open("GET",name+version)
+      request.responseType="arraybuffer"
+      const fail=()=>reject(Error(name+" 加载失败"))
+      request.onerror=request.onabort=fail
+      request.onload=()=>{
+        if (request.status===200) resolve(new Uint8Array(request.response))
+        else fail()
+      }
+      if (name==="lite.wasm" || name==="main.zip") {
+        request.onprogress=e=>{
+          if (status.querySelector("a")) return
+          const progress=e.lengthComputable && e.total
+            ? Math.round(e.loaded/e.total*100)+"%" : Math.round(e.loaded/1024)+" KB"
+          status.textContent="正在下载游戏 "+progress
+        }
+      }
+      request.send()
+    })
   }
-  if (/MicroMessenger/i.test(navigator.userAgent) || !navigator.gpu ||
-      new URLSearchParams(location.search).has("lite")) return lite()
+  async function lite() {
+    usingLite=true
+    status.textContent="正在加载兼容版…"
+    const [frames,{play},{default:create},wasmBinary]=await Promise.all([
+      import("./frames.js"+version),import("./player.js"+version),import("./lite.js"+version),load("lite.wasm")
+    ])
+    status.textContent="正在准备画面…"
+    return play(canvas,status,create,wasmBinary,frames)
+  }
+  const link=navigator.connection
+  const slow=link?.saveData || ["slow-2g","2g","3g"].includes(link?.effectiveType)
+  if (slow || !navigator.gpu || new URLSearchParams(location.search).has("lite")) return lite()
   try {
-    if (!await navigator.gpu.requestAdapter()) return lite()
+    const adapter=await navigator.gpu.requestAdapter()
+    if (!adapter || adapter.info?.isFallbackAdapter || adapter.isFallbackAdapter) return lite()
     if (!window.crossOriginIsolated) {
+      // Avoid a service worker reload inside WeChat. Already isolated pages can use threads.
+      if (/MicroMessenger/i.test(navigator.userAgent)) return lite()
       const sw=navigator.serviceWorker
       if (!sw || sw.controller || sessionStorage.getItem("pebble.isolating")) return lite()
       const ready=async()=>{
@@ -49,13 +81,13 @@ async function start() {
     sessionStorage.removeItem("pebble.isolating")
     if (typeof SharedArrayBuffer==="undefined") return lite()
   } catch { return lite() }
-  const {default:createApp} = await import("./soluna.js")
-  const files = await Promise.all(["main.zip","asset.zip"].map(async name => {
-    const response = await fetch(name === "main.zip" ? name + location.search : name, {cache:"no-cache"})
-    if (!response.ok) throw Error(name + " 加载失败")
-    return [name,new Uint8Array(await response.arrayBuffer())]
-  }))
+  const [frames,{default:createApp},files]=await Promise.all([
+    import("./frames.js"+version),import("./soluna.js"+version),
+    Promise.all(["main.zip","asset.zip"].map(async name => [name,await load(name)]))
+  ])
+  status.textContent="正在准备画面…"
   canvas.focus()
+  frames.suspendInBackground(()=>window.miniaudio?.devices?.map(d=>d?.webaudio) || [])
   let fs
   await createApp({
     canvas, arguments:["zipfile=/main.zip:/asset.zip"],
@@ -68,6 +100,8 @@ async function start() {
       fs=m.FS
     }],
     print(message) {
+      if (frames.activity(message)) return
+      if (/device was destroyed/i.test(message)) showError("图形设备已断开")
       if (!message.endsWith("[Pebble] nickname saved")) return console.log(message)
       try {
         localStorage.setItem("pebble.nickname",fs.readFile("/nickname",{encoding:"utf8"}))
@@ -75,11 +109,20 @@ async function start() {
     },
     printErr(message) {
       console.error(message)
-      if (/device was destroyed|\[ERROR\]/i.test(message)) status.textContent=message
+      if (/device was destroyed|\[ERROR\]/i.test(message)) showError("图形加载失败")
     }
   })
-  status.textContent=""
+  if (!status.querySelector("a")) status.textContent=""
 }
-start().catch(error => { status.textContent=error.message; console.error(error) })
+function showError(message) {
+  const url=new URL(location.href)
+  const link=document.createElement("a")
+  link.textContent=usingLite ? "重新加载" : "打开兼容版"
+  url.searchParams.set("lite","1")
+  link.href=url.href
+  status.textContent=message+" "
+  status.append(link)
+}
+start().catch(error => { showError(error.message); console.error(error) })
 </script>
 </html>

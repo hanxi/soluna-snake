@@ -4,3 +4,7 @@ height : 660
 texture_size : 2048
 high_dpi : true
 background : 0xe5eaf2
+sprite_sampler :
+	max_anisotropy : 1
+text_sampler :
+	max_anisotropy : 1

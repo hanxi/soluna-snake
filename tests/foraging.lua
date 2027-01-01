@@ -43,3 +43,15 @@ local length=bot.length
 for i=1,45 do game.update(1/60) end
 assert(bot.length>length and bot.body[1].x>440)
 print("offline bot reached forward fruit")
+
+-- A distant head can have a long tail across the bot's path. On this
+-- trail the first obstacle in the four-sample scan is (88, 40).
+game.reset()
+game.player=rules.snake(360,40,0,12)
+bot=rules.snake(0,0,0,4)
+game.snakes={game.player,bot}
+game.food={{x=140,y=0,tier=2}}
+game.toggle()
+game.update(1/60)
+assert(math.abs(bot.target-math.atan(-40,-88))<1e-6)
+print("offline bot still avoids the first reachable trail section")

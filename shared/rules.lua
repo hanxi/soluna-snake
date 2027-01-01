@@ -15,6 +15,12 @@ g.foodTypes={
     {scale=1.35,points=20},
     {scale=1.70,points=40},
 }
+g.maxReach=0
+for _,kind in ipairs(g.foodTypes) do
+    kind.reach=19+13*kind.scale
+    kind.reach2=kind.reach*kind.reach
+    g.maxReach=math.max(g.maxReach,kind.reach)
+end
 
 local function turnLimit(s)
     return .075+.075/(1+#s.body/180)
@@ -27,17 +33,21 @@ function g.forage(s,food,wrap)
     local radius=2/math.sin(turnLimit(s)/2)
     local best,angle=math.huge,nil
     for _,f in ipairs(food) do
-        local x,y=f.x-h.x,f.y-h.y
-        if wrap then x,y=wrap(x),wrap(y) end
-        local d=x*x+y*y
         local kind=g.foodTypes[f.tier]
-        -- Steering penalties are nonnegative, so distant fruit cannot win.
-        if d>=best*kind.scale then goto continue end
+        local limit=best*kind.scale
+        local x=f.x-h.x
+        if wrap then x=wrap(x) end
+        -- Steering penalties are nonnegative. Most fruit can be rejected
+        -- on the first axis without even wrapping the second coordinate.
+        if x*x>=limit then goto continue end
+        local y=f.y-h.y
+        if wrap then y=wrap(y) end
+        local d=x*x+y*y
+        if d>=limit then goto continue end
         local ahead=x*s.dx+y*s.dy
         local side=math.abs(x*s.dy-y*s.dx)
-        local reach=19+13*kind.scale
         -- Leave space to approach a missed bite from a different angle.
-        local inner=math.max(0,radius-reach+6)
+        local inner=math.max(0,radius-kind.reach+6)
         if (ahead+2)^2+(side-radius)^2>=inner^2 and (ahead>=0 or d>(2*radius)^2) then
             local cost=(d+math.max(0,-ahead)*radius*4+side*radius)/kind.scale
             if cost<best then best,angle=cost,math.atan(y,x) end

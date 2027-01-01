@@ -28,3 +28,20 @@ assert(c.id~=a.id and w.players[1].life==c.id)
 w:remove(1)
 assert(not w.players[1] and #w.snakes==0)
 print("world snapshots, wrap, collision and respawn passed")
+
+-- The food grid must wrap on both axes, keep the original order for ties,
+-- and remove expired food even when there are no heads in its cell.
+w=World.new(0)
+w.time=1
+local left=spawn(10,3970,3976)
+local right=spawn(11,30,3976)
+for _,s in ipairs{left,right} do
+    s.body=rules.snake(s.body[1].x,3976,math.pi/2,4).body
+    s.dx,s.dy=0,1
+end
+w:feed(0,0,4)
+w:feed(4,0,4)
+w:feed(2000,2000,1,2)
+w:step()
+assert(left.score==40 and right.score==40 and #w.food==0)
+print("wrapped food cells, tie break, nearest head and expiry passed")

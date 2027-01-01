@@ -31,13 +31,15 @@ for i,n in ipairs(names) do
 end
 -- Overlap low-opacity shadows along the centerline instead of stamping
 -- full-strength bead shadows at half-cell intervals.
-local shade,w,h=image.load(assert(file.load("art/beadShade.png")))
-local pixels={}
-for i=1,#shade,4 do
-    pixels[#pixels+1]=string.char(52,72,109,math.floor(shade:byte(i+3)*.26+.5))
+if not args.trail then
+    local shade,w,h=image.load(assert(file.load("art/beadShade.png")))
+    local pixels={}
+    for i=1,#shade,4 do
+        pixels[#pixels+1]=string.char(52,72,109,math.floor(shade:byte(i+3)*.26+.5))
+    end
+    padded[#padded+1]={filename="@shadow",content=table.concat(pixels),w=w,h=h}
+    assets[#assets+1]={name="shadow",filename="@shadow",x=-.5,y=-.5}
 end
-padded[#padded+1]={filename="@shadow",content=table.concat(pixels),w=w,h=h}
-assets[#assets+1]={name="shadow",filename="@shadow",x=-.5,y=-.5}
 -- Flat annular thumb pad. Leave the middle transparent so the well
 -- remains stationary while the rim and its cast shadow move together.
 local function texture(name,size,pixel)
@@ -65,8 +67,14 @@ local skins={{}}
 for id=2,#pastels+1 do skins[id]={} end
 for layer=0,12 do
     local data,w,h=image.load(assert(file.load("art/silk"..layer..".png")))
-    -- Preserve the sampling margin when the sprite atlas trims transparency.
-    data=data:sub(1,3).."\1"..data:sub(5,-2).."\1"
+    if args.trail then
+        -- Canvas draws the outline directly. Only send the center color.
+        local center=((h//2)*w+w//2)*4
+        data,w,h=data:sub(center+1,center+4),1,1
+    else
+        -- Preserve the sampling margin when the sprite atlas trims transparency.
+        data=data:sub(1,3).."\1"..data:sub(5,-2).."\1"
+    end
     for id,skin in ipairs(skins) do
         if id==1 or layer%2==0 then
             local name="silk"..id.."_"..layer
@@ -157,7 +165,9 @@ local function choose(mode)
         g.toggle()
     elseif endpoint then
         local ok,session=pcall(function() return require("client.start")(endpoint,social.name) end)
-        if ok then g,choosing=session,false
+        if ok then
+            g,choosing=session,false
+            g.viewport(cx,cy)
         else print("Online unavailable",session) failure=3 end
     end
 end
@@ -222,6 +232,12 @@ end
 function cb.touch_cancelled()
     dragging,swipeX,swipeY,pressed=false,nil,nil,nil
 end
+function cb.window_focus(focused)
+    if not focused then
+        held={}
+        cb.touch_cancelled()
+    end
+end
 function cb.touch_end(x,y)
     local action=pressed
     cb.touch_cancelled()
@@ -241,9 +257,13 @@ function cb.mouse_button(b,state)
 end
 
 local draw=args.draw or function(n,x,y,s)
-    batch:layer(s or 1,x,y)
-    batch:add(sprites[n])
-    batch:layer()
+    if not s or s==1 then
+        batch:add(sprites[n],x,y)
+    else
+        batch:layer(s,x,y)
+        batch:add(sprites[n])
+        batch:layer()
+    end
 end
 local iconScale={home=.8,toggle=1.75,github=.88}
 local function button(action,icon,x,y)
@@ -272,13 +292,17 @@ local function position(s,i,t)
 end
 
 local samples={}
+local taper={}
+for i=0,31 do taper[i]=5+15*math.sqrt(i/32) end
 local function snake(s,h,id,t)
     local body=s.body
+    local length=s.pointCount or #body
     local count=0
     for i,p in ipairs(body) do
         if visible(p,h) then
-            local r=5+15*math.sqrt(math.min(1,(#body-i)/32))
-            if i<10 then r=r+2*(10-i)/9 end
+            local index=p.index or i
+            local r=taper[length-index] or 20
+            if index<10 then r=r+2*(10-index)/9 end
             if s.meal then
                 local delta=i-g.time+s.meal-t
                 if math.abs(delta)<16 then r=r+6*math.exp(-delta*delta/30) end
@@ -288,17 +312,38 @@ local function snake(s,h,id,t)
             samples[count]=sample
             sample.x,sample.y=position(s,i,t)
             sample.r=r
-            if count%2==1 then draw("shadow",sample.x,sample.y+1,r/21) end
+            if not args.trail and count%2==1 then draw("shadow",sample.x,sample.y+1,r/21) end
         end
     end
     if count==0 then return end
-    local skin=skins[id] or skins[2+(id-2)%(#skins-1)]
-    for j=1,#skin do
-        local k=(j-1)/(#skin-1)
-        for i=1,count,id==1 and 1 or 2 do
-            local p=samples[i]
-            local offset=p.r*k
-            draw(skin[j],p.x-offset*.26,p.y-offset*.44,p.r*(1-.67*k)/32)
+    local skinID=skins[id] and id or 2+(id-2)%(#skins-1)
+    if args.trail then
+        args.trail(samples,count,skinID)
+    else
+        local skin=skins[skinID]
+        local stride=choosing and 3 or 2
+        for j=1,#skin do
+            local k=(j-1)/(#skin-1)
+            local texture=skin[j]
+            local scale=(1-.67*k)/32
+            local flat=false
+            for i=1,count,stride do
+                local p=samples[i]
+                -- The middle of the trail has a constant radius. Share one
+                -- transform for this run instead of pushing a layer per point.
+                if p.r==20 then
+                    if not flat then
+                        flat=true
+                        batch:layer(20*scale,h.x-5.2*k,h.y-8.8*k)
+                    end
+                    batch:add(sprites[texture],(p.x-h.x)/(20*scale),(p.y-h.y)/(20*scale))
+                else
+                    if flat then batch:layer() flat=false end
+                    local offset=p.r*k
+                    draw(texture,p.x-offset*.26,p.y-offset*.44,p.r*scale)
+                end
+            end
+            if flat then batch:layer() end
         end
     end
     if not visible(body[1],h) then return end
@@ -341,20 +386,40 @@ local function scatter()
     end
 end
 
-local _,last=task.now()
+-- Only signal transitions. Paused single-player frames can sleep until input,
+-- while waiting rooms must keep pumping their socket.
+local activity
+local function updateActivity()
+    if soluna.platform~="wasm" then return end
+    local mode="play"
+    if choosing then mode="menu"
+    elseif g==offline then
+        if g.state~="run" and not g.death and not dragging and sx*sx+sy*sy<1 then mode="paused" end
+    elseif g.state=="connecting" or g.dead or g.age>=.6 then mode="waiting" end
+    if activity~=mode then
+        activity=mode
+        print("[Pebble] frame "..mode)
+    end
+end
+
+local last=task.counter()
 function cb.frame()
-    local _,now=task.now()
-    local dt=math.min(0.1,(now-last)/100)
+    local now=task.counter()
+    local elapsed=math.max(0,now-last)
+    local dt=math.min(.1,elapsed)
     last=now
     if choosing then
+        updateActivity()
         batch:layer(scale,0,0)
-        menu.draw(batch,draw,snake,width,height,now/100,social,failure>0,pressed,scale)
+        menu.draw(batch,draw,snake,width,height,now,social,failure>0,pressed,scale)
         button("github","github",width-76,height-76)
         batch:layer()
         failure=math.max(0,failure-dt)
         return
     end
-    sound(g.update(dt))
+    if activity=="paused" or elapsed>1 then dt=0 end
+    sound(g.update(g==offline and dt or elapsed))
+    updateActivity()
     if g.error then print("Online disconnected",g.error) leave() failure=3 return end
     if not dragging then
         local k=math.exp(-18*dt)
@@ -371,10 +436,14 @@ function cb.frame()
     for _,f in ipairs(g.food) do
         if visible(f,h) then
             local size=g.foodTypes[f.tier].scale
-            local pulse=f.tier==4 and math.sin(now*.035+f.x*.03) or 0
-            if f.tier>=3 then draw("halo",f.x,f.y,size*(1+.12*pulse)) end
-            draw("fruitShade",f.x,f.y,size)
-            draw("fruit",f.x,f.y-2*size,size*(1+.055*pulse))
+            local pulse=f.tier==4 and math.sin(now*3.5+f.x*.03) or 0
+            if args.food then
+                args.food(f.tier,f.x,f.y,size*(1+.055*pulse))
+            else
+                if f.tier>=3 then draw("halo",f.x,f.y,size*(1+.12*pulse)) end
+                draw("fruitShade",f.x,f.y,size)
+                draw("fruit",f.x,f.y-2*size,size*(1+.055*pulse))
+            end
         end
     end
     for i=2,#g.snakes do snake(g.snakes[i],h,i,t) end
@@ -386,7 +455,7 @@ function cb.frame()
     digits(g.score,104,76,.58,118)
     digits(g.best,248,76,.32,88)
     button("home","home",width-76,76)
-    if g.state=="connecting" then draw("joining",cx+32,76,.5) end
+    if g.state=="connecting" and not g.tick then draw("joining",cx+32,76,.5) end
     if g==offline or g.dead then
         button("toggle",({ready="play",paused="play",run="pause"})[g.state] or "retry",width-192,76)
     end
@@ -399,7 +468,7 @@ function cb.frame()
         batch:add(sprites.direction)
         batch:layer()
     end
-    if g~=offline then social.board(batch,g,width,height) end
+    if g~=offline then social.board(batch,g,width,height,args.panel) end
     batch:layer()
 end
 return cb

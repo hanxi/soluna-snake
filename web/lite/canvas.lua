@@ -11,7 +11,7 @@ local function loadFile(path)
     f:close()
     return data
 end
-package.loaded.ltask={now=function() return 0,now end}
+package.loaded.ltask={counter=function() return now end}
 package.loaded.soluna={
     platform="wasm", set_window_title=noop,load_sounds=noop,
     play_sound=function(name) canvas.action("sound",name) end,
@@ -48,7 +48,12 @@ end
 local function draw(name,x,y,scale)
     canvas.sprite(sprites[name],x,y,scale or 1)
 end
-local game=assert(loadfile("main.lua")){width=width,height=height,batch=batch,draw=draw}
+local function food(tier,x,y,scale)
+    canvas.sprite(tier>=3 and "brightFruit" or "fruit",x,y,scale)
+end
+local game=assert(loadfile("main.lua")){
+    width=width,height=height,batch=batch,draw=draw,trail=canvas.trail,food=food,panel=canvas.panel
+}
 local social=package.loaded["client.social"]
 if social then
     local edit=social.edit
@@ -60,7 +65,8 @@ if social then
     end
 end
 callbacks={
-    frame=function(t) now=t/10 game.frame() end,
+    frame=function(t) now=t/1000 game.frame() end,
+    blur=function() game.window_focus(false) end,
     window_resize=game.window_resize, key=game.key, nickname=game.nickname,
     touch_begin=game.touch_begin, touch_moved=game.touch_moved,
     touch_end=game.touch_end, touch_cancelled=game.touch_cancelled,

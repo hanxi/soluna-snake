@@ -19,6 +19,35 @@ static int sprite(lua_State *s) {
     return 0;
 }
 
+// Pass one visible centerline across the WASM boundary per snake. The
+// upvalue owns the scratch buffer, which grows only for longer trails.
+static int trail(lua_State *s) {
+    luaL_checktype(s,1,LUA_TTABLE);
+    int n=luaL_checkinteger(s,2);
+    int skin=luaL_checkinteger(s,3);
+    luaL_argcheck(s,n>0 && n<=lua_rawlen(s,1),2,"invalid trail length");
+    size_t size=(size_t)n*3*sizeof(float);
+    if (lua_rawlen(s,lua_upvalueindex(1))<size) {
+        lua_newuserdatauv(s,size*2,0);
+        lua_replace(s,lua_upvalueindex(1));
+    }
+    float *points=lua_touserdata(s,lua_upvalueindex(1));
+    for (int i=0;i<n;i++) {
+        lua_rawgeti(s,1,i+1);
+        lua_getfield(s,-1,"x");
+        lua_getfield(s,-2,"y");
+        lua_getfield(s,-3,"r");
+        points[3*i]=lua_tonumber(s,-3);
+        points[3*i+1]=lua_tonumber(s,-2);
+        points[3*i+2]=lua_tonumber(s,-1);
+        lua_pop(s,4);
+    }
+    EM_ASM({
+        Module.canvasGame.trail(HEAPF32.subarray($0>>2,($0>>2)+3*$1),$2);
+    },points,n,skin);
+    return 0;
+}
+
 EM_JS(void, draw_layer, (int push, double k, double angle, double x, double y), {
     Module.canvasGame.layer(push,k,angle,x,y);
 })
@@ -38,6 +67,19 @@ static int label(lua_State *s) {
         lua_tointeger(s,4),lua_tointeger(s,5),lua_tointeger(s,6),
         (int)lua_tointeger(s,7),luaL_checkstring(s,8));
     return 0;
+}
+
+static int panel(lua_State *s) {
+    if (!lua_gettop(s)) {
+        EM_ASM({Module.canvasGame.panel();});
+        return 0;
+    }
+    int draw=EM_ASM_INT({
+        return Module.canvasGame.panel($0,$1,$2,$3,$4,$5,$6);
+    },lua_tonumber(s,1),lua_tonumber(s,2),lua_tonumber(s,3),lua_tonumber(s,4),
+      lua_tonumber(s,5),lua_tonumber(s,6),lua_tonumber(s,7));
+    lua_pushboolean(s,draw);
+    return 1;
 }
 
 static int texture(lua_State *s) {
@@ -88,10 +130,13 @@ EMSCRIPTEN_KEEPALIVE int boot(int width,int height) {
     lua_pop(L,2);
 #endif
     static const luaL_Reg methods[]={
-        {"sprite",sprite},{"layer",layer},{"label",label},
+        {"sprite",sprite},{"layer",layer},{"label",label},{"panel",panel},
         {"texture",texture},{"action",action},{NULL,NULL}
     };
     luaL_newlib(L,methods);
+    lua_pushnil(L);
+    lua_pushcclosure(L,trail,1);
+    lua_setfield(L,-2,"trail");
     lua_setglobal(L,"canvas");
     if (!check(luaL_loadfile(L,"canvas.lua"))) return 0;
     lua_pushinteger(L,width);

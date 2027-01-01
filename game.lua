@@ -1,7 +1,8 @@
 local g={best=0, radius=900, halfWidth=400, halfHeight=550}
 local step=1/60
 local function distance(a,b)
-    return (a.x-b.x)^2+(a.y-b.y)^2
+    local x,y=a.x-b.x,a.y-b.y
+    return x*x+y*y
 end
 
 local rules=require "shared.rules"
@@ -98,12 +99,17 @@ local function think(s)
     local ahead={x=h.x+60*s.dx,y=h.y+60*s.dy}
     for _,other in ipairs(g.snakes) do
         if other~=s then
-            for i=1,#other.body,4 do
+            local i=1
+            while i<=#other.body do
                 local p=other.body[i]
-                if distance(ahead,p)<58^2 then
+                local d=math.sqrt(distance(ahead,p))
+                if d<58 then
                     angle=math.atan(h.y-p.y,h.x-p.x)
                     break
                 end
+                -- Each group of four samples spans at most 16 px. Jump
+                -- over groups that cannot reach the avoidance radius.
+                i=i+4*math.max(1,math.floor((d-58)/16))
             end
         end
     end
@@ -135,10 +141,13 @@ local function tick()
     local event
     for i,s in ipairs(g.snakes) do
         if not dead[i] then
+            local head=s.body[1]
+            local left,right=head.x-rules.maxReach,head.x+rules.maxReach
             for j=#g.food,1,-1 do
                 local f=g.food[j]
+                if f.x<left or f.x>right then goto continue end
                 local kind=g.foodTypes[f.tier]
-                if distance(s.body[1],f)<(19+13*kind.scale)^2 then
+                if distance(head,f)<kind.reach2 then
                     table.remove(g.food,j)
                     -- Keep half-samples so two small bites grow one full segment.
                     s.length=s.length+11*kind.points/10
@@ -149,6 +158,7 @@ local function tick()
                         event="bite"
                     end
                 end
+                ::continue::
             end
         end
     end

@@ -8,7 +8,7 @@
 
 [房间](../server/room.lua) 独立模拟一个 [4000 × 4000 的环绕世界](../shared/world.lua)。服务器判定进食、得分和死亡。死亡后点击重试按钮在原房间重生。点击小房子或按 Esc 主动离开，释放席位。空房约 30 秒后销毁，服务重启时房间和分数都会丢失。
 
-[客户端](../client/online.lua) 超过 5 秒没收到消息会尝试重连。网关发现意外断开后保留席位 10 秒，蛇继续移动。恢复成功后换发令牌并发送全量状态。收到 `RESUME_EXPIRED` 时清空旧令牌重新匹配。连续连接失败会返回首页。恢复令牌仅存内存，不能放进 URL 或日志。
+[客户端](../client/online.lua) 连接后超过 5 秒没有收到有效世界状态会尝试重连。首次重试等待 250 ms，之后逐次翻倍，最长 2 秒。网关发现意外断开后保留席位 10 秒，蛇继续移动。恢复成功后换发令牌并发送全量状态。收到 `RESUME_EXPIRED` 时清空旧令牌重新匹配。连续连接失败会返回首页。恢复令牌仅存内存，不能放进 URL 或日志。
 
 ## 昵称与排行榜
 
@@ -40,7 +40,11 @@
 | 下行 | state | tick、当前连接最后已应用输入 ack、本人 life/dead/score 和世界变化 |
 | 下行 | error | 稳定错误码，例如 BAD_NAME、BAD_PACKET、VERSION、BUSY、RESUME_EXPIRED |
 
-服务端 60 Hz 固定步长，使用单调时间累积推进，不能把 Skynet 的百分之一秒计时直接取整成固定 2 个时间单位。每次最多追赶 4 步，超出部分丢弃。每 6 步发送一次 State。客户端方向变化时最多 20 Hz 上报，期间合并为最新值。服务端每步使用最新有效方向。本地蛇以 60 Hz 持续响应最新方向，蛇身和镜头按同一进度插值。收到快照后移除已确认的输入，按发送时间逐步重放尚未确认的方向（最多 36 步），按地图最短距离计算位置偏差，每步最多修正 1 像素。快照中断超过 400 ms 时暂停预测。重生或快照中断超过 1 秒时重新对齐服务器轨迹。其他蛇在前后两帧快照间按 100 ms 插值。
+服务端以 60 Hz 固定步长模拟，使用单调时间累积推进。每次最多追赶 4 步，超出部分丢弃。每 6 步发送一次 State。进食判定按网格筛选附近蛇头，仍按环绕距离决定归属，等距时保留原有顺序。
+
+客户端方向变化时最多以 20 Hz 上报，跳过相同方向。未确认输入达到 10 条后只保留最新待发方向，收到确认后再发。服务端每步使用最新有效方向。本地蛇以 60 Hz 持续响应转向，蛇身和镜头按同一进度插值。一帧内收到多个快照时，按顺序应用全部增量，只对最新位置做一次校正。客户端按发送时间重放未确认的方向（最多 36 步），按地图最短距离计算位置偏差，每步最多修正 1 像素。
+
+[场景绘制](../client/scene.lua) 沿其他蛇的实际轨迹插值，最多额外保留 36 个历史点。连续收到多包时逐渐追赶，迟包时沿原方向最多延伸 50 ms（约 12 像素）。本地预测最多持续 600 ms，之后显示「等待同步」。重生或中断超过 1 秒后，收到有效状态时重新对齐服务器轨迹。
 
 ### 全量与增量
 
@@ -68,16 +72,22 @@
 
 Linux 需要 git、C 编译器、make、autoconf、curl。指定一个全新的临时构建目录，在根目录运行 `RUNNER_TEMP="$BUILD_DIR" bash tools/test-online.sh`。脚本下载固定版本依赖并在回环地址启动测试服，退出时停止进程。PORT 默认 18286。
 
-AI 转弯半径和跨边界寻食可用 `lua tests/foraging.lua` 验证。单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。昵称和排序测试用 `lua tests/ranking.lua`，菜单测试用 `lua tests/menu.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
+AI 转弯半径和跨边界寻食可用 `lua tests/foraging.lua` 验证。单机和共享世界可分别用 `lua test.lua`、`lua tests/world.lua` 验证。连续转向、快照延迟、跨边界和重生用 `lua tests/steering.lua` 验证。不同刷新率下的网络抖动、视口裁剪、积压与重连用 `lua tests/network.lua` 验证。用 Node.js 22.17 或更新版本执行 `node tests/frames.mjs`，检查帧率调度、暂停和后台恢复。昵称和排序测试用 `lua tests/ranking.lua`，菜单测试用 `lua tests/menu.lua`，网络库测试用 `lua 3rd/soluna-net/test.lua`。测试客户端按 MAX_PLAYERS=16 连接，第 17 人应进入新房间。
 
 构建 Web 另需 Emscripten 4.0.17、Lua 5.4、LPeg 和 zip。设置 RUNNER_TEMP、GITHUB_SHA、SNAKE_WS 后执行 `bash .github/web.sh`，产物位于 RUNNER_TEMP/game。本地 HTTP 页面可连接 ws://127.0.0.1:8080/ws/v2，需将服务端 WEB_ORIGIN 设为页面的完整来源。HTTPS 页面使用 WSS。
 
 
 ## 浏览器兼容模式
 
-微信内置浏览器直接加载[单线程版本](https://hanxi.cc/soluna-snake/?lite=1)。其他浏览器缺少 WebGPU、共享内存或无法建立跨域隔离时也会切换到此版本。可以用 ?lite=1 手动选择。需要 WebAssembly 和 Canvas 2D，联机还需要 WebSocket。无需开启 Service Worker。
+Soluna 多线程版需要 WebGPU、跨源隔离和共享内存（`SharedArrayBuffer`）。微信内置浏览器在这些条件都满足时也可使用多线程版。微信里页面未隔离时跳过 Service Worker 重载，直接进入[兼容版](https://hanxi.cc/soluna-snake/?lite=1)。其他浏览器会尝试通过 Service Worker 建立隔离，失败时切换到兼容版。
 
-[兼容版构建脚本](../tools/lite.sh) 使用与 Soluna 相同版本的 Lua，把游戏脚本和贴图嵌入 lite.wasm。联机包同时链接 soluna-net 的浏览器桥和 sproto。两版共用昵称存储、游戏规则、房间和协议。兼容版使用系统字体。构建静态站点时请保留 player.js、lite.js、lite.wasm、LICENSE.lua 及原有文件。
+当浏览器报告节省流量模式、2G 或 3G 网络，或 WebGPU 只提供回退适配器时，直接下载较小的单线程兼容版。也可用 `?lite=1` 手动选择。兼容版需要 WebAssembly 和 Canvas 2D，联机还需要 WebSocket。加载失败时可从页面提示重试。
+
+两版共用[帧率调度](../web/frames.js)。以触控为主的设备对局上限为 60 帧/秒，桌面上限为 120 帧/秒，实际帧率取决于屏幕刷新率和设备性能。菜单上限为 20 帧/秒，联机等待、阵亡或重连时上限为 30 帧/秒。单机暂停画面稳定后停止连续绘制，输入或窗口变化会唤醒。网页进入后台后停止绘制并暂停音频，联机房间仍会继续模拟。
+
+浏览器会根据视口限制实际渲染像素数。触屏兼容版按页面的 CSS 像素尺寸绘制游戏，排行榜用单独的高清画布，随快照和布局变化更新。兼容版在大画布持续掉帧时会分级降低渲染分辨率，保持视野和触控坐标不变。最低档会减少蛇身渐变层数，整倍放大时边缘可能略有锯齿。返回菜单或调整窗口后会重新计算分辨率。
+
+[兼容版构建脚本](../tools/lite.sh) 使用与 Soluna 相同版本的 Lua，把游戏脚本和贴图嵌入 lite.wasm。联机包同时链接 soluna-net 的浏览器桥和 sproto。两版共用昵称存储、游戏规则、房间和协议。兼容版使用系统字体。请用 [Web 构建脚本](../.github/web.sh) 生成并部署完整的 game 目录，保留 frames.js、player.js、lite.js、lite.wasm、LICENSE.lua 及原有文件。
 
 ## 客户端构建
 
