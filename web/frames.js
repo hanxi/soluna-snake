@@ -55,10 +55,16 @@ export let pixelRatio=ratio()
 export let mode="boot"
 let pending,ticket,deadline=0,redraw=false
 let modeChanged
-let updateReady=false
+let updateState="idle"
 export function reloadOnMenu() {
-  updateReady=true
-  if (mode==="menu") location.reload()
+  // A second revision message can arrive while the new page is loading.
+  if (updateState==="reloading") return
+  if (mode!=="menu") {
+    updateState="pending"
+    return
+  }
+  updateState="reloading"
+  location.reload()
 }
 export function onModeChange(listener) {
   modeChanged=listener
@@ -108,7 +114,7 @@ export function activity(line) {
   const match=/\[Pebble\] frame (menu|play|waiting|paused)$/.exec(line)
   if (!match) return false
   mode=match[1]
-  if (updateReady && mode==="menu") location.reload()
+  if (updateState==="pending" && mode==="menu") reloadOnMenu()
   modeChanged?.(mode)
   if (mode==="paused" && ticket!==undefined) {
     cancelAnimationFrame(ticket)

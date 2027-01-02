@@ -3,6 +3,7 @@ import fs from "node:fs"
 import path from "node:path"
 import {execFileSync} from "node:child_process"
 import vm from "node:vm"
+import {pathToFileURL} from "node:url"
 
 const dir=path.resolve(process.argv[2])
 const read=file=>fs.readFileSync(path.join(dir,file),"utf8")
@@ -84,13 +85,24 @@ assert.equal(page.headers.get("Cross-Origin-Opener-Policy"),"same-origin")
 assert.equal(await (await get("lite.wasm?v="+version)).text(),"lite.wasm")
 assert.equal(await get("private"),undefined)
 
-let reloads=0
-globalThis.location={reload(){reloads++}}
-const frames=await import("../web/frames.js")
-frames.activity("[Pebble] frame play")
-frames.reloadOnMenu()
-frames.activity("[Pebble] frame paused")
-assert.equal(reloads,0)
-frames.activity("[Pebble] frame menu")
-assert.equal(reloads,1)
+// A controller change and the installer can both announce the same revision.
+for (const initial of ["play","menu"]) {
+  let reloads=0
+  globalThis.location={reload(){reloads++}}
+  const url=pathToFileURL(path.join(dir,"frames.js"))
+  url.search=initial
+  const frames=await import(url.href)
+  frames.activity("[Pebble] frame "+initial)
+  frames.reloadOnMenu()
+  frames.reloadOnMenu()
+  if (initial==="play") {
+    frames.activity("[Pebble] frame paused")
+    assert.equal(reloads,0)
+    frames.activity("[Pebble] frame menu")
+  }
+  assert.equal(reloads,1)
+  frames.reloadOnMenu()
+  frames.activity("[Pebble] frame menu")
+  assert.equal(reloads,1)
+}
 console.log("PWA package, offline routes, isolation and deferred update passed")
