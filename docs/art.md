@@ -27,16 +27,16 @@ git diff -- art/paths.lua
 [tools/art.sh](../tools/art.sh) 在构建目录中拉取固定版本的 [soluna-svg](https://github.com/hanxi/soluna-svg) 和 NanoSVG，编译临时的 `svg.so`。三个绘图脚本输出临时 SVG，[tools/paths.lua](../tools/paths.lua) 将轮廓、填充、描边和渐变写入 `art/paths.lua`。请将源文件和重新生成的路径表一同提交。手改路径表的内容会在下次生成时被覆盖。
 
 - 默认命令为 `lua`，头文件目录为 `/usr/include/lua5.4`。如果系统安装了多个版本，可用 `LUA=lua5.4 LUA_INCLUDE=/usr/include/lua5.4 bash tools/art.sh` 指定同一版本。
-- 菜单文字来自字体轮廓。若提示 `Missing glyph` 或文字路径出现大面积意外变化，用 `fc-match 'Noto Sans CJK SC'` 检查实际选用的字体。
+- 标题、静态按钮和数字在生成美术时转为 VG 轮廓。昵称、排行榜等动态文本在运行时使用[系统字体](online.md#系统字体)，无需打包字库。若提示 `Missing glyph` 或文字路径出现大面积意外变化，用 `fc-match 'Noto Sans CJK SC'` 检查实际选用的字体。
 
 ## 新增素材
 
-1. 在上表对应的源文件中添加素材。生成脚本用文件名作为键，名称只用英文字母和数字，避免重名。直接写 Lua 形状时可参考 `art.direction` 和 `art.pad`，路径字段见 [VG 路径格式](https://github.com/hanxi/soluna-vg/blob/5849dd7414baf3d2616f12fa39fd1d939f74233a/docs/path_table.lua)。
+1. 在上表对应的源文件中添加素材。生成脚本用文件名作为键，名称只用英文字母和数字，避免重名。直接写 Lua 形状时可参考 `art.direction` 和 `art.pad`，路径字段见 [VG 路径格式](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/docs/path_table.lua)。
 2. 在 [main.lua](../main.lua) 的 `names` 中登记名称。仅联机使用的素材放进 `if endpoint then` 分支。角色图标 `powerN` 和头饰 `hatN` 按[角色表](../shared/catalog.lua)自动登记，普通小蛇没有头饰。
 3. 用 `draw(name, x, y, scale)` 绘制。`x, y` 对应设计画布的中心，透明边距也计入宽高。替换同名素材时保留画布尺寸和中心，避免眼睛、帽子或阴影偏位。
 4. 运行下方的网格检查，再重新打包预览。测试会遍历所有素材，实际启动时只加载当前模式登记的名称，所以还要进入使用新素材的界面。
 
-例如，在 `art/shapes.lua` 末尾的 `return art` 之前加入下面的定义，就能画一个由浅黄过渡到橙色的圆。这里 `linear(x, y, dx, dy, stops)` 的后两个坐标参数是方向向量，渐变从 `(24, 4)` 延伸到 `(24, 44)`。
+例如，在 `art/shapes.lua` 末尾的 `return art` 之前加入下面的定义，就能画一个由浅黄过渡到橙色的圆。这里 [`vg.paint`](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/vg/paint.lua) 提供的 `linear(x, y, dx, dy, stops)` 的后两个坐标参数是方向向量，渐变从 `(24, 4)` 延伸到 `(24, 44)`。
 
 ```lua
 art.sun = {
@@ -51,10 +51,12 @@ art.sun = {
 
 ## 渐变与缓存
 
-[client/vector.lua](../client/vector.lua) 调用 `vg.geometry`，按路径把填充和描边对应到各自的渐变。两套渲染方式共用线性或径向渐变、变换矩阵和色标。新增渐变时使用 `pad` 延展方式，按位置从小到大排列至少两个色标，位置范围为 0 到 1。Canvas 需要可逆的变换矩阵。
+[client/vector.lua](../client/vector.lua) 将整份素材交给 `vg.geometry`。VG 为每个输出部件保留对应的 `fill_gradient` 或 `stroke_gradient`，可通过 `part.paint` 读取。单条路径的 `tolerance` 可以覆盖全局细分精度。
 
-- **桌面、Android 和 WebGPU** 使用带抗锯齿数据的网格，相同几何只上传一次。[渐变代码](../client/gradient.lua)复用 [Soluna Playground](https://github.com/hanxi/soluna_playground) 的方案，每张离屏纹理最多放 8 个遮罩。色带占 3 行，[着色器](../client/material/gradient.glsl)采样中间一行，避免非整数像素倍率下混入相邻颜色。水果等高频素材在首帧绘制后缓存，蛇身各层共用一张圆片遮罩。
-- **Web Canvas 和微信** 只传递三角形顶点坐标。[Canvas 绘制代码](../web/lite/player.js)用反向变换还原渐变，启动时将素材画到离屏画布。微信构建脚本从同一文件生成 `vectors.js`。蛇身随轨迹实时绘制。
+[渐变接口](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/README.md#gradient-paints)支持线性和径向渐变，默认延展方式为 `pad`，还可选 `repeat` 或 `reflect`。将色标按位置从小到大排列，位置范围为 0 到 1。色标使用完整的 `0xAARRGGBB`，例如 `0x00ffffff` 表示透明白色。线性渐变的方向向量不能为零，径向渐变需要可逆的变换矩阵。
+
+- **桌面、Android 和 WebGPU** 使用带抗锯齿数据的网格，相同几何只上传一次。[VG 渐变模块](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/vg/gradient.lua)复用 [Soluna Playground](https://github.com/hanxi/soluna_playground) 的方案，每张离屏纹理最多放 8 个遮罩。色带占 3 行，[着色器](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/src/gradient.glsl)采样中间一行，避免非整数像素倍率下混入相邻颜色。水果等高频素材在首帧绘制后缓存，蛇身各层共用一张圆片遮罩。
+- **Web Canvas 和微信** 只传递三角形顶点坐标。[VG 的 Canvas 适配器](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/src/vg_canvas.c)从 WASM 内存读取网格，用反向变换还原渐变，在启动时将素材画到离屏画布。[游戏端](../web/lite/player.js)提供画布并按轨迹实时绘制蛇身。微信构建脚本从同一文件生成 `vectors.js`。
 
 ## 检查网格与画面
 
@@ -68,7 +70,7 @@ TARGET=test OUT="$RUNNER_TEMP/check" bash tools/extension.sh
 "$RUNNER_TEMP/check/vectors"
 ```
 
-[测试入口](../tests/vectors.c)直接链接 VG 和引擎的 Lua，运行 [tests/vectors.lua](../tests/vectors.lua)。它检查两种网格格式、渐变参数、角色素材、缓存尺寸和 [main.game](../main.game) 中的 `shape_vertex_max`。只改 Lua 或路径表后，可在仓库根目录直接重跑最后一行。
+[测试入口](../tests/vectors.c)直接链接 VG 和引擎的 Lua，运行[系统字体选择测试](../tests/systemfont.lua)和[网格测试](../tests/vectors.lua)。网格测试检查两种网格格式、渐变参数、角色素材、缓存尺寸和 [main.game](../main.game) 中的 `shape_vertex_max`。只改 Lua 或路径表后，可在仓库根目录直接重跑最后一行。
 
 迁移时全量检查覆盖 89 份素材、77 个渐变，去重后占用 360,219 个顶点，上限为 393,216。接近上限时先检查重复轮廓和曲线细分精度。给大面积柔和阴影设置较大的 `tolerance` 可以减少顶点，示例见 `art/shapes.lua` 的 `raised`。
 
@@ -80,5 +82,5 @@ TARGET=test OUT="$RUNNER_TEMP/check" bash tools/extension.sh
 
 | 统计方式 | 迁移前 | 迁移后 | 减少 |
 | --- | ---: | ---: | ---: |
-| 源文件合计 | 929,984 字节 | 126,897 字节 | 86.4% |
-| ZIP 压缩（Deflate 级别 6） | 890,942 字节 | 35,166 字节 | 96.1% |
+| 源文件合计 | 929,984 字节 | 126,661 字节 | 86.4% |
+| ZIP 压缩（Deflate 级别 6） | 890,942 字节 | 35,081 字节 | 96.1% |

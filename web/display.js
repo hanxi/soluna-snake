@@ -61,6 +61,13 @@ export async function selectRenderer(env,params,version="") {
   if (adapter.info?.isFallbackAdapter ?? adapter.isFallbackAdapter) {
     return lite("WebGPU 仅提供软件渲染")
   }
+  // The threaded host rasterizes system glyphs on an OffscreenCanvas.
+  try {
+    const ctx=new env.OffscreenCanvas(1,1).getContext("2d",{willReadFrequently:true})
+    ctx.getImageData(0,0,1,1)
+  } catch {
+    return lite("浏览器无法在后台绘制系统字体")
+  }
   if (!env.crossOriginIsolated) {
     if (/MicroMessenger/i.test(nav.userAgent)) return lite("微信内的页面未开启跨源隔离")
     return isolate(env,version)

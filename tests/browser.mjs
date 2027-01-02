@@ -52,6 +52,12 @@ function browser() {
     },
     isSecureContext:true,
     crossOriginIsolated:true,
+    OffscreenCanvas:class {
+      getContext(type) {
+        assert.equal(type,"2d")
+        return {getImageData(){}}
+      }
+    },
     SharedArrayBuffer,
     sessionStorage:{
       getItem:key=>memory.get(key),
@@ -84,6 +90,13 @@ await check(chrome,"webgpu",undefined,"?lite=0")
 delete chrome.navigator.connection
 await check(chrome,"webgpu")
 
+const noFont=browser()
+delete noFont.OffscreenCanvas
+await check(noFont,"canvas",/系统字体/)
+noFont.OffscreenCanvas=class {getContext(){return null}}
+await check(noFont,"canvas",/系统字体/)
+noFont.OffscreenCanvas=class {getContext(){return {getImageData(){throw Error("denied")}}}}
+await check(noFont,"canvas",/系统字体/)
 const limited=browser()
 delete limited.SharedArrayBuffer
 await check(limited,"canvas",/共享内存/)

@@ -1,9 +1,6 @@
-local file=require "soluna.file"
 local font=require "soluna.font"
 local text=require "soluna.material.text"
-local family="Noto Sans SC"
-font.import(assert(file.load("client/fonts/NotoSansSC-Regular.ttf")))
-local id=assert(font.name(family))
+local id=require "client.systemfont"
 local fonts=font.cobj()
 local blocks={}
 local function label(batch,value,x,y,w,h,size,color,align)

@@ -30,16 +30,7 @@ function batch:add(item,x,y)
     canvas.label("",x,y,item.w,item.h,0,item.color,"")
 end
 
--- Send paint parameters only during initialization. Positions stay in the
--- VG buffer, so no per-vertex Lua objects cross the WASM boundary.
-function canvas.paint(geometry,color,paint)
-    if paint then
-        assert(not paint.spread or paint.spread=="pad")
-        canvas.gradient(paint.type=="radial",table.unpack(paint.xform))
-        for _,stop in ipairs(paint.stops) do canvas.stop(stop[1],stop[2]) end
-    end
-    canvas.mesh(geometry,color)
-end
+canvas.paint=require("ext.vg.canvas").paint
 local function food(name,x,y,scale)
     canvas.sprite("food/"..name,x,y,scale)
 end

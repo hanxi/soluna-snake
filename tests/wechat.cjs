@@ -61,7 +61,8 @@ async function check() {
   }
   const online=process.argv[3]==="online"
   const wasm=fs.readFileSync(path.join(root,"soluna.wasm"))
-  const shared=["main.lua","game.lua","shared/rules.lua","client/menu.lua","client/vector.lua","art/shapes.lua","art/paths.lua"]
+  const shared=["main.lua","game.lua","shared/rules.lua","client/menu.lua","client/vector.lua","art/shapes.lua","art/paths.lua","3rd/soluna-vg/vg/paint.lua"]
+  assert.ok(!wasm.includes(fs.readFileSync(path.resolve(__dirname,"../3rd/soluna-vg/vg/gradient.lua"))))
   if (online) shared.push("client/online.lua","client/lobby.lua","client/account.lua","client/routes.lua","client/hud.lua")
   for (const file of shared) {
     assert.ok(wasm.includes(fs.readFileSync(path.resolve(__dirname,"..",file))),file+" differs from source")
@@ -72,7 +73,8 @@ async function check() {
     for (let i=0;i<8&&!sent;i++) tick()
     assert.ok(sent,"expected a binary probe or login request")
   }
-  assert.ok(!fs.readdirSync(path.join(root,"art")).some(n=>/\.(png|svg)$/.test(n)))
+  assert.ok(!fs.readdirSync(path.join(root,"art")).some(n=>/\.(png|svg|ttf|ttc|otf|otc|woff2?)$/i.test(n)))
+  assert.ok(!wasm.includes(Buffer.from("client/fonts/")))
   assert.ok(gradients>0 && triangles>1000)
   assert.ok(sprites.has(online?"168x168":"984x368")) // padIcon / offline
   sprites.clear()

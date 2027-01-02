@@ -413,51 +413,13 @@ export function drawTrail(ctx,p,colors,stride=1,shade=shadows) {
   }
 }
 
-// Rasterize each VG part as a single nonzero path so adjacent triangles
-// have no internal AA seams. Canvas handles edge coverage at cache size.
+// The VG adapter paints directly into the context returned by begin.
 export function vectorCache(surface,skins) {
-  let ctx,paint,matrix
-  function rgba(c) {
-    return "rgba("+[(c>>>16)&255,(c>>>8)&255,c&255,(c>>>24)/255].join(",")+")"
-  }
   return {
-    begin(name,w,h) {
-      ctx=surface(name,w,h)
-    },
+    begin:surface,
     skin(id,r,g,b) {
       const colors=skins[id] || (skins[id]=[])
       colors.push("rgb("+r+","+g+","+b+")")
-    },
-    gradient(radial,a,b,c,d,e,f) {
-      // VG maps pixels to a unit gradient. Canvas applies the inverse
-      // when painting the already constructed path.
-      const det=a*d-b*c
-      matrix=[d/det,-b/det,-c/det,a/det,(c*f-d*e)/det,(b*e-a*f)/det]
-      paint=radial ? ctx.createRadialGradient(0,0,0,0,0,1) : ctx.createLinearGradient(0,0,0,1)
-    },
-    stop(offset,color) {
-      paint.addColorStop(offset,rgba(color))
-    },
-    mesh(v,color) {
-      ctx.beginPath()
-      for (let i=0;i<v.byteLength;i+=24) {
-        ctx.moveTo(v.getFloat32(i,true),v.getFloat32(i+4,true))
-        ctx.lineTo(v.getFloat32(i+8,true),v.getFloat32(i+12,true))
-        ctx.lineTo(v.getFloat32(i+16,true),v.getFloat32(i+20,true))
-        ctx.closePath()
-      }
-      if (paint) {
-        ctx.save()
-        ctx.transform(...matrix)
-        ctx.globalAlpha=(color>>>24)/255
-        ctx.fillStyle=paint
-        ctx.fill()
-        ctx.restore()
-        paint=null
-      } else {
-        ctx.fillStyle=rgba(color)
-        ctx.fill()
-      }
     }
   }
 }

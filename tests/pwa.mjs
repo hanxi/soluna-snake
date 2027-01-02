@@ -8,7 +8,16 @@ const dir=path.resolve(process.argv[2])
 const read=file=>fs.readFileSync(path.join(dir,file),"utf8")
 const files=execFileSync("unzip",["-Z1",path.join(dir,"main.zip")],{encoding:"utf8"}).split("\n")
 assert.ok(files.includes("art/paths.lua") && files.includes("art/shapes.lua"))
-assert.ok(!files.some(file=>/\.(png|svg)$/i.test(file)))
+assert.ok(!files.some(file=>/\.(png|svg|ttf|ttc|otf|otc|woff2?)$/i.test(file)))
+assert.ok(!files.some(file=>/^client\/(fonts\/|material\/|gradient\.lua)/.test(file)))
+if (files.includes("endpoint.txt")) assert.ok(files.includes("client/systemfont.lua"))
+const liteWasm=fs.readFileSync(path.join(dir,"lite.wasm"))
+assert.ok(!liteWasm.includes("client/fonts/"))
+for (const file of ["vg/paint.lua","vg/gradient.lua","vg/material/gradient.lua"]) {
+  assert.ok(files.includes(file),file+" missing from WebGPU package")
+  const source=fs.readFileSync(new URL("../3rd/soluna-vg/"+file,import.meta.url))
+  assert.equal(liteWasm.includes(source),file==="vg/paint.lua",file)
+}
 // libtess2 uses setjmp. A generic MAIN_MODULE=2 build can omit its exception tag.
 const wasm=file=>new WebAssembly.Module(fs.readFileSync(path.join(dir,file)))
 const symbols=WebAssembly.Module.exports(wasm("soluna.wasm"))

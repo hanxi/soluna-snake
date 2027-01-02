@@ -3,10 +3,7 @@
 #include <lua.h>
 #include <lauxlib.h>
 #include <lualib.h>
-#include <string.h>
-#include "shape_geo.h"
-
-int luaopen_vg(lua_State *);
+#include "../../3rd/soluna-vg/register.h"
 
 static lua_State *L;
 
@@ -87,7 +84,7 @@ static int panel(lua_State *s) {
 }
 
 static int begin(lua_State *s) {
-    EM_ASM({Module.canvasGame.begin(UTF8ToString($0),$1,$2);},
+    EM_ASM({Module.vgContext=Module.canvasGame.begin(UTF8ToString($0),$1,$2);},
         luaL_checkstring(s,1),(int)luaL_checkinteger(s,2),(int)luaL_checkinteger(s,3));
     return 0;
 }
@@ -97,33 +94,6 @@ static int skin(lua_State *s) {
     const unsigned char *rgb=(const unsigned char *)luaL_checklstring(s,2,&n);
     luaL_argcheck(s,n==3,2,"invalid RGB");
     EM_ASM({Module.canvasGame.skin($0,$1,$2,$3);},(int)luaL_checkinteger(s,1),rgb[0],rgb[1],rgb[2]);
-    return 0;
-}
-
-static int gradient(lua_State *s) {
-    EM_ASM({Module.canvasGame.gradient($0,$1,$2,$3,$4,$5,$6);},
-        lua_toboolean(s,1),luaL_checknumber(s,2),luaL_checknumber(s,3),luaL_checknumber(s,4),
-        luaL_checknumber(s,5),luaL_checknumber(s,6),luaL_checknumber(s,7));
-    return 0;
-}
-
-static int stop(lua_State *s) {
-    EM_ASM({Module.canvasGame.stop($0,$1);},luaL_checknumber(s,1),(int)luaL_checkinteger(s,2));
-    return 0;
-}
-
-static int mesh(lua_State *s) {
-    size_t len;
-    const char *data=luaL_checklstring(s,1,&len);
-    struct shape_geo_header h;
-    luaL_argcheck(s,len>=sizeof(h),1,"missing VG header");
-    memcpy(&h,data,sizeof(h));
-    len-=sizeof(h);
-    luaL_argcheck(s,h.version==SHAPE_GEO_VERSION && h.format==SHAPE_GEO_POSITION &&
-        len%sizeof(struct shape_geo_position)==0 && len/sizeof(struct shape_geo_position)==h.count &&
-        h.count%3==0,1,"invalid VG positions");
-    EM_ASM({Module.canvasGame.mesh(new DataView(HEAPU8.buffer,$0,$1),$2);},
-        data+sizeof(h),len,(int)luaL_checkinteger(s,2));
     return 0;
 }
 
@@ -144,7 +114,8 @@ EMSCRIPTEN_KEEPALIVE int boot(int width,int height) {
     L=luaL_newstate();
     luaL_openlibs(L);
     luaL_requiref(L,"ext.vg",luaopen_vg,0);
-    lua_pop(L,1);
+    luaL_requiref(L,"ext.vg.canvas",luaopen_vg_canvas,0);
+    lua_pop(L,2);
 #ifdef ONLINE
     luaL_requiref(L,"sproto.core",luaopen_sproto_core,0);
     luaL_requiref(L,"soluna.netjs",luaopen_soluna_netjs,0);
@@ -152,7 +123,7 @@ EMSCRIPTEN_KEEPALIVE int boot(int width,int height) {
 #endif
     static const luaL_Reg methods[]={
         {"sprite",sprite},{"layer",layer},{"label",label},{"panel",panel},
-        {"begin",begin},{"mesh",mesh},{"skin",skin},{"gradient",gradient},{"stop",stop},
+        {"begin",begin},{"skin",skin},
         {"action",action},{NULL,NULL}
     };
     luaL_newlib(L,methods);

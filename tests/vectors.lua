@@ -1,4 +1,5 @@
 -- The C harness registers the real ext.vg. Stub only Soluna's GPU submission.
+package.path="3rd/soluna-vg/?.lua;"..package.path
 local load_vectors=require "client.vector"
 local art=require "art.shapes"
 local names={}
@@ -24,15 +25,20 @@ local canvas={}
 function canvas.begin(name,w,h)
     assert(w==art[name].width and h==art[name].height)
 end
-function canvas.paint(data,color,paint)
-    check(data,0)
-    assert(color>>24>0)
+function canvas.paint(part)
+    check(part.geometry,0)
+    assert(part.color>>24>0)
+    local paint=part.paint
     parts=parts+1
     if not paint then return end
     assert(paint.type=="linear" or paint.type=="radial")
-    assert(not paint.spread or paint.spread=="pad")
+    assert(not paint.spread or paint.spread=="pad" or paint.spread=="repeat" or paint.spread=="reflect")
     local a,b,c,d=table.unpack(paint.xform)
-    assert(math.abs(a*d-b*c)>0,"singular Canvas transform")
+    if paint.type=="linear" then
+        assert(b*b+d*d>0,"missing linear gradient direction")
+    else
+        assert(math.abs(a*d-b*c)>0,"singular radial transform")
+    end
     local prev=0
     assert(#paint.stops>=2)
     for _,stop in ipairs(paint.stops) do
@@ -81,7 +87,7 @@ package.loaded["soluna.material.quad"]={quad=function(w,h,c)
     assert(w==1 and h>=3 and c>>24>0)
     return c
 end}
-package.loaded["snake.material.gradient"]={draw=function(sprite,radial,spread,...)
+package.loaded["ext.vg.gradient"]={draw=function(sprite,radial,spread,...)
     local v={...}
     for i=1,6 do assert(math.abs(v[i])<16,"gradient outside shader range") end
     assert(v[7]>=0 and v[7]<8 and sprite<=passes)

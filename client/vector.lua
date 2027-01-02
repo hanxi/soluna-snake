@@ -3,19 +3,7 @@ local vg=require "ext.vg"
 local appearance=require "client.appearance"
 
 local function parts(asset,antialias)
-    local result={}
-    local opts={antialias=antialias}
-    for _,path in ipairs(asset) do
-        opts.tolerance=path.tolerance or .35
-        -- VG emits the fill before the stroke. Preserve the matching paint
-        -- here, before concatenating the parts from different paths.
-        for i,p in ipairs(vg.geometry({path},opts)) do
-            if i==1 and path.fill then p.paint=path.fill_gradient
-            else p.paint=path.stroke_gradient end
-            result[#result+1]=p
-        end
-    end
-    return result
+    return vg.geometry(asset,{antialias=antialias,tolerance=.35})
 end
 
 local function palettes(make)
@@ -41,18 +29,6 @@ local cache_scale={
     mode=.5,button=.5,score=.5,corner=1,
 }
 
-local function render(batch,mesh)
-    for _,p in ipairs(mesh) do
-        if p.unit then
-            batch:layer(p.unit,p.cx,p.cy)
-            batch:add(p.command)
-            batch:layer()
-        else
-            batch:add(p.command)
-        end
-    end
-end
-
 local function load(names,batch,canvas)
     local art=require "art.shapes"
     -- Release source paths after producing the meshes and draw commands.
@@ -62,7 +38,7 @@ local function load(names,batch,canvas)
             local asset=assert(art[name],name)
             canvas.begin(name,asset.width,asset.height)
             for _,p in ipairs(parts(asset,false)) do
-                canvas.paint(p.geometry,p.color,p.paint)
+                canvas.paint(p)
             end
         end
         palettes(canvas.skin)
@@ -70,38 +46,18 @@ local function load(names,batch,canvas)
     end
 
     local soluna=require "soluna"
-    local shape=require "soluna.material.shape"
-    local gradient=require "client.gradient"
-    local meshes,geos,indices,pages={},{},{},gradient.new()
-    local function index(data)
-        if not indices[data] then
-            geos[#geos+1]=data
-            indices[data]=#geos
-        end
-        return indices[data]
-    end
+    local gradient=require "vg.gradient"
+    local builder=gradient.new()
+    local meshes={}
     local function build(name)
         local asset=assert(art[name],name)
-        local mesh=parts(asset,true)
-        meshes[name]=mesh
+        local mesh=builder:add(parts(asset,true))
         mesh.x,mesh.y=asset.width/2,asset.height/2
-        for _,p in ipairs(mesh) do
-            p.id=index(p.geometry)
-            p.geometry=nil
-            if p.paint then gradient.add(pages,p) end
-            p.bbox=nil
-        end
+        meshes[name]=mesh
     end
     build("silk")
     for _,name in ipairs(names) do build(name) end
-    local ids=soluna.load_shapes(geos)
-    for _,mesh in pairs(meshes) do
-        for _,p in ipairs(mesh) do
-            p.id=ids[p.id]
-            if not p.paint then p.command=shape.shape(p.id,p.color) end
-        end
-    end
-    local paint=gradient.compile(pages)
+    local paint=builder:compile()
     local targets={}
     for name,k in pairs(cache_scale) do
         local mesh=meshes[name]
@@ -112,11 +68,11 @@ local function load(names,batch,canvas)
         end
     end
     local function prepare(batch)
-        paint(batch)
+        paint(batch,false)
         for _,mesh in ipairs(targets) do
             batch:pass(mesh.pass)
             batch:layer(mesh.scale,0,0)
-            render(batch,mesh)
+            gradient.draw(batch,mesh)
             batch:layer()
             for i=1,#mesh do mesh[i]=nil end
         end
@@ -146,7 +102,7 @@ local function load(names,batch,canvas)
             end
         else
             batch:layer(scale,left,top)
-            render(batch,mesh)
+            gradient.draw(batch,mesh)
             batch:layer()
         end
     end

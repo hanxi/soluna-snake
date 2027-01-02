@@ -1,6 +1,8 @@
 -- The same VG path format as art.paths. Coordinates are in the original
 -- design canvases, with the pivot at (width / 2, height / 2).
 local art = require "art.paths"
+local paint = require "vg.paint"
+local linear, radial = paint.linear, paint.radial
 
 local function pill(cx,cy,w,h)
     local r=h/2
@@ -12,16 +14,6 @@ local function pill(cx,cy,w,h)
         {"C",a-k,cy+r,a-r,cy+k,a-r,cy},
         {"C",a-r,cy-k,a-k,cy-r,a,cy-r}, {"Z"},
     }
-end
-
-local function linear(x,y,dx,dy,stops)
-    local scale=1/(dx*dx+dy*dy)
-    return {type="linear",stops=stops,xform={dy*scale,dx*scale,-dx*scale,dy*scale,
-        (dx*y-dy*x)*scale,-(dx*x+dy*y)*scale}}
-end
-
-local function radial(cx,cy,r,stops)
-    return {type="radial",stops=stops,xform={1/r,0,0,1/r,-cx/r,-cy/r}}
 end
 
 local function disc(x,y,r,paint)

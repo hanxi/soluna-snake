@@ -50,7 +50,7 @@
 | Web | 解压到支持 HTTPS 的静态站点，或直接[在线试玩](https://hanxi.cc/soluna-snake/) |
 | 微信小游戏 | 在微信开发者工具中[导入压缩包里的 `wechat` 目录](docs/distribution.md#预览和提审) |
 
-发布页附有 `SHA256SUMS`，可用于核对下载文件。
+发布页附有 `SHA256SUMS`，可用于核对下载文件。各平台的昵称、排行榜和界面文字使用[系统字体](docs/online.md#系统字体)，下载包不含字体文件。Linux 用户若看到中文方框，请安装支持简体中文的字体，例如 Noto Sans CJK SC。
 
 ## 从源码运行
 
@@ -70,7 +70,7 @@ bash tools/assets.sh "$RUNNER_TEMP/desktop"
 
 ## 矢量素材
 
-游戏美术随包提供 [VG 路径表](art/paths.lua)和 [Lua 形状定义](art/shapes.lua)，合计约 124 KiB。各端启动时用 [soluna-vg](https://github.com/hanxi/soluna-vg) 生成网格，运行时无需解析 SVG 或加载 PNG 贴图。原生端和 WebGPU 复用 [Soluna Playground](https://github.com/hanxi/soluna_playground) 的遮罩与色带渐变，Canvas 和微信用同一份路径与色标绘制离屏缓存。
+游戏美术随包提供 [VG 路径表](art/paths.lua)和 [Lua 形状定义](art/shapes.lua)，合计约 124 KiB。各端启动时用 [soluna-vg](https://github.com/hanxi/soluna-vg) 生成网格，运行时无需解析 SVG 或加载 PNG 贴图。[VG 渐变模块](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/README.md#gradient-paints)负责线性和径向渐变。原生端和 WebGPU 使用遮罩和色带，Web Canvas 和微信共用 VG 的 Canvas 2D 绘制代码。
 
 日常构建直接使用仓库里的路径表。修改蛇身配色、绘制新图标或重新生成路径时，参见[矢量素材维护指南](docs/art.md)，其中包含源文件对照、生成命令和网格测试。
 
@@ -98,4 +98,4 @@ bash tools/assets.sh "$RUNNER_TEMP/desktop"
 
 ## 许可
 
-项目代码和原创美术使用 [MIT 许可证](LICENSE)。渐变代码改编自 Soluna Playground，遵循 [Apache-2.0](art/LICENSE.playground)。另见 [Soluna 运行时许可](web/LICENSE)、[soluna-vg 许可](https://github.com/hanxi/soluna-vg/blob/5849dd7414baf3d2616f12fa39fd1d939f74233a/LICENSE)、[libtess2 许可](https://github.com/memononen/libtess2/blob/8dbd6483e920311a58c9af10a10beb278efebc36/LICENSE.txt)、[GitHub Octicons 许可](art/LICENSE.octicons) 和 [Noto Sans SC 字体许可](client/fonts/OFL.txt)。
+项目代码和原创美术使用 [MIT 许可证](LICENSE)。VG 的渐变材质改编自 Soluna Playground，遵循 [Apache-2.0](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/LICENSE.playground)。另见 [Soluna 运行时许可](web/LICENSE)、[soluna-vg 许可](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/LICENSE)、[libtess2 许可](https://github.com/memononen/libtess2/blob/8dbd6483e920311a58c9af10a10beb278efebc36/LICENSE.txt)、[GitHub Octicons 许可](art/LICENSE.octicons) 和 [静态字形所用的 Noto 字体许可](art/LICENSE.noto)。

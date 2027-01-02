@@ -1,12 +1,11 @@
 #include <lua.h>
 #include <lauxlib.h>
+#include "../3rd/soluna-vg/register.h"
 #ifdef ONLINE
 #include "../3rd/soluna-net/register.h"
 #include "../3rd/soluna-sproto/register.h"
 #endif
 
-int luaopen_vg(lua_State *L);
-int luaopen_snake_material_gradient(lua_State *L);
 void materialapi_init(lua_State *L);
 void luaapi_init(lua_State *L);
 
@@ -19,8 +18,8 @@ int extlua_init(lua_State *L) {
     luaapi_init(L);
     materialapi_init(L);
     luaL_Reg modules[] = {
-        {"ext.vg",luaopen_vg},
-        {"snake.material.gradient",luaopen_snake_material_gradient},
+        SOLUNA_VG_MODULE,
+        SOLUNA_VG_GRADIENT_MODULE,
 #ifdef ONLINE
         SOLUNA_NET_MODULES,
         SOLUNA_SPROTO_MODULE,

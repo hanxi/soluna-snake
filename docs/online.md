@@ -133,7 +133,7 @@ node tests/browser.mjs
 
 ## 浏览器兼容模式
 
-点击首页左下角的画质按钮（小窗口显示滑杆图标），可查看当前渲染方式和画布像素尺寸。若显示 Canvas 兼容版，下方会列出本次选择原因。Chrome 和微信都按[实际能力](../web/display.js)判断。Soluna 多线程版需要安全上下文、可用的硬件 WebGPU 适配器、跨源隔离和共享内存（`SharedArrayBuffer`）。微信内页面未隔离时直接进入兼容版。其他浏览器会尝试通过 Service Worker 建立隔离，最多重载一次。
+点击首页左下角的画质按钮（小窗口显示滑杆图标），可查看当前渲染方式和画布像素尺寸。若显示 Canvas 兼容版，下方会列出本次选择原因。Chrome 和微信都按[实际能力](../web/display.js)判断。Soluna 多线程版需要安全上下文、可用的硬件 WebGPU 适配器、能读取像素的 OffscreenCanvas 2D、跨源隔离和共享内存（`SharedArrayBuffer`）。微信内页面未隔离时直接进入兼容版。其他浏览器会尝试通过 Service Worker 建立隔离，最多重载一次。
 
 浏览器估算的 2G、3G 网速不会触发切换。多线程版加载超过 2.5 秒时，可以手动选择更小的安装包。浏览器开启节省流量或链接指定 [`?lite=1`](https://hanxi.cc/soluna-snake/?lite=1) 时直接下载兼容版。点击「尝试 WebGPU」或打开 [`?lite=0`](https://hanxi.cc/soluna-snake/?lite=0) 可以跳过这两项偏好，重新检测图形能力。兼容版需要 WebAssembly 和 Canvas 2D，联机还需要 WebSocket。
 
@@ -149,11 +149,27 @@ node tests/browser.mjs
 
 两版共用[帧率调度](../web/frames.js)。以触控为主的设备对局上限为 60 帧/秒，桌面上限为 120 帧/秒，实际帧率取决于屏幕刷新率和设备性能。菜单上限为 20 帧/秒，联机等待、阵亡或重连时上限为 30 帧/秒。单机暂停画面稳定后停止连续绘制，输入或窗口变化会唤醒。网页进入后台后停止绘制并暂停音频，联机房间仍会继续模拟。
 
-两版共用[矢量素材](art.md)、昵称存储、游戏规则、房间和协议。兼容版使用系统字体。两套渲染器的文件与缓存更新方式见[构建和部署 Web](distribution.md#构建和部署-web)。运行 `node tests/browser.mjs` 验证渲染方式选择和跨源隔离重试，运行 `node tests/frames.mjs` 验证画质切换、分辨率恢复和帧率调度。
+两版共用[矢量素材](art.md)、昵称存储、游戏规则、房间和协议，都使用系统字体。两套渲染器的文件与缓存更新方式见[构建和部署 Web](distribution.md#构建和部署-web)。运行 `node tests/browser.mjs` 验证渲染方式选择和跨源隔离重试，运行 `node tests/frames.mjs` 验证画质切换、分辨率恢复和帧率调度。
+
+## 系统字体
+
+昵称、资料、图鉴和排行榜等动态文字使用设备字体，客户端不附带字体文件。标题、静态按钮和数字已经转成 [VG 路径](art.md)，无需额外加载字体。不同设备的字形、字宽和生僻字覆盖范围会有差异。
+
+| 平台 | 选取和绘制方式 |
+| --- | --- |
+| WebGPU | Soluna 用 `font.name("system-ui")` 选择浏览器字体。工作线程用 OffscreenCanvas 生成字形，复用引擎的距离场缓存和文字着色器。浏览器不支持读回像素时自动选择 Canvas。 |
+| Web Canvas、微信 | 直接使用 2D 画布的系统字体绘制。 |
+| Android 10 及以上 | 用系统字体匹配器按中文字符和 `zh-CN` 选择字体，按索引加载匹配的 TTC 字体。 |
+| Windows、macOS | 分别优先选择微软雅黑和苹方，缺失时尝试其他内置中文字体。 |
+| Linux | 通过 Fontconfig 匹配中文字体。可用 `fc-match 'sans-serif:lang=zh-cn:charset=4e2d'` 检查实际选择，精简系统可能需要安装 `fonts-noto-cjk`。 |
+
+[client/systemfont.lua](../client/systemfont.lua) 负责平台选择。[Soluna 的系统字体提交](https://github.com/hanxi/soluna/commit/1a257e7e050d5839d7a2a010d6ba00c30910300e)包含浏览器字形和 Android 字体匹配接口。桌面版继续使用上游 Nightly 已有的系统字体接口。运行 `lua tests/systemfont.lua` 可检查各平台的选择和回退逻辑。
 
 ## 客户端构建
 
-根目录 [make.lua](../make.lua) 设置 `lm.soluna_root`，从 [soluna-vg](https://github.com/hanxi/soluna-vg) 导入包含 libtess2 的 `soluna_vg_src`。各平台用同一套 VG 源码，无需单独编译或分发 `vg.so`。[tools/extension.sh](../tools/extension.sh) 根据 `TARGET` 选择 LuaMake 目标、编译器和输出目录。
+[tools/deps.sh](../tools/deps.sh) 和 [Nightly](../.github/workflows/nightly.yml) 固定同一份 `hanxi/soluna` 源码，用于编译扩展及构建 WebGPU 和 Android 引擎。切换版本时请使用新的构建目录，已有引擎目录的提交号必须匹配。
+
+根目录 [make.lua](../make.lua) 设置 `lm.soluna_root`，从 [soluna-vg](https://github.com/hanxi/soluna-vg) 导入包含 libtess2 的 `soluna_vg_src`。原生和 WebGPU 额外链接 `soluna_vg_gradient_src`，着色器由 VG 的 LuaMake 规则生成。Web Canvas 和微信改用 `soluna_vg_canvas_src`。各平台用同一套 VG 源码，无需单独编译或分发 `vg.so`。[tools/extension.sh](../tools/extension.sh) 根据 `TARGET` 选择 LuaMake 目标、编译器和输出目录。
 
 | `TARGET` | LuaMake 目标 | 构建产物和用途 |
 | --- | --- | --- |
@@ -163,7 +179,7 @@ node tests/browser.mjs
 | `canvas` | `snake_vg` | 静态库 `libsnake_vg.a`，由 [Canvas](../tools/lite.sh) 和[微信](../tools/wechat.sh)构建脚本链接到单线程 WASM |
 | `test` | `vectors` | Linux 下的[无窗口网格测试](art.md#检查网格与画面) |
 
-桌面、Android 和 WebGPU 共用 [client/extension.c](../client/extension.c) 的 `extlua_init`，注册 `ext.vg` 和渐变材质。[main.game](../main.game) 在启动时加载 `snake`。设置 `SNAKE_WS` 后，扩展还会包含 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。编译扩展和[打包资源](../tools/assets.sh)时应使用相同的 `SNAKE_WS` 设置，单机和联机使用独立输出目录。
+桌面、Android 和 WebGPU 共用 [client/extension.c](../client/extension.c) 的 `extlua_init`，注册 `ext.vg` 和 `ext.vg.gradient`。[main.game](../main.game) 在启动时加载 `snake`。设置 `SNAKE_WS` 后，扩展还会包含 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。编译扩展和[打包资源](../tools/assets.sh)时应使用相同的 `SNAKE_WS` 设置，单机和联机使用独立输出目录。
 
 ### Linux 联机包
 
@@ -187,6 +203,6 @@ bash tools/assets.sh "$RUNNER_TEMP/assets"
 
 - [Web 构建](../.github/web.sh)通过 [tools/web.lua](../tools/web.lua) 将当前的 `snake.wasm` 传给 Soluna 链接器，使主模块导出 VG 和 libtess2 所需的函数与异常标签。若出现 `__c_longjmp` 缺失，请[重新构建并部署整个 Web 目录](distribution.md#构建和部署-web)。
 - [微信小游戏](distribution.md#打包微信小游戏)与 Web Canvas 共用静态库和绘图代码。使用自己的引擎分支时，记得[初始化 VG 子模块](distribution.md#使用本地引擎)。
-- [Nightly](../.github/workflows/nightly.yml) 在 Linux 上用 MinGW-w64 构建 Windows x64、Zig 交叉编译 macOS ARM64、Android NDK 28 构建 arm64-v8a 和 x86_64。[打包脚本](../.github/package.sh)会核对 APK 中的 VG 路径表和两个架构的扩展。
+- [Nightly](../.github/workflows/nightly.yml) 在 Linux 上用 MinGW-w64 构建 Windows x64、Zig 交叉编译 macOS ARM64、Android NDK 28 构建 arm64-v8a 和 x86_64。[打包脚本](../.github/package.sh)会核对 APK 中的 VG 模块、路径表和两个架构的扩展，还会逐个检查下载包是否夹带字体。
 
 修改美术后，按[矢量素材维护指南](art.md)更新路径并检查画面。`lua tests/menu.lua` 检查横屏、竖屏和方形窗口的按键区域，`lua tests/ui.lua` 检查圆角面板的对称性、覆盖范围和绘制次数。

@@ -1,11 +1,12 @@
 set -euo pipefail
+root="$PWD"
 out="$RUNNER_TEMP/dist"
 mkdir -p "$out"
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-files=(main.game main.lua game.lua shared/rules.lua shared/catalog.lua client/globe.lua client/vector.lua client/gradient.lua client/material/gradient.lua
+files=(main.game main.lua game.lua shared/rules.lua shared/catalog.lua client/globe.lua client/vector.lua vg/paint.lua vg/gradient.lua vg/material/gradient.lua
     art/paths.lua art/shapes.lua lib/arm64-v8a/libsnake.so lib/x86_64/libsnake.so)
 if [[ -n "$SNAKE_WS" ]]; then
-    files+=(endpoint.txt snake.spb client/online.lua client/account.lua client/lobby.lua client/hud.lua)
+    files+=(endpoint.txt snake.spb client/online.lua client/account.lua client/lobby.lua client/hud.lua client/systemfont.lua)
 fi
 for file in "${files[@]}"; do
     unzip -p "$APK" "$file" | cmp - "engine/test/android/sample/package/$file"
@@ -54,5 +55,5 @@ for platform in windows-amd64 macos-arm64 linux-amd64; do
     zip -qr "$out/$dir.zip" "$dir"
 done
 cd "$out"
-for archive in *.zip; do unzip -tq "$archive"; done
+python3 "$root/tests/packages.py" .
 sha256sum *.zip *.apk > SHA256SUMS

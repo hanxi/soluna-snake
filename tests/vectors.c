@@ -12,7 +12,7 @@ int main(void) {
     luaL_openlibs(L);
     luaL_requiref(L, "ext.vg", luaopen_vg, 0);
     lua_pop(L, 1);
-    int failed = luaL_dofile(L, "tests/vectors.lua");
+    int failed = luaL_dofile(L, "tests/systemfont.lua") || luaL_dofile(L, "tests/vectors.lua");
     if (failed) fprintf(stderr, "%s\n", lua_tostring(L, -1));
     lua_close(L);
     return failed;

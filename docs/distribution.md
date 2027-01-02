@@ -4,7 +4,7 @@
 
 ## 安装和更新 PWA
 
-用 HTTPS 访问[游戏首页](https://hanxi.cc/soluna-snake/)，在浏览器菜单中选择安装应用或添加到主屏幕。iOS 可通过分享菜单添加。首次访问需联网，等 Service Worker 完成安装后再断网。缓存包含两套渲染器和游戏资源，单机练习可离线运行。账号、排行榜和多人对局仍需服务器。
+用 HTTPS 访问[游戏首页](https://hanxi.cc/soluna-snake/)，在浏览器菜单中选择安装应用或添加到主屏幕。iOS 可通过分享菜单添加。首次访问需联网，等 Service Worker 完成安装后再断网。缓存包含两套渲染器和游戏资源，单机练习可离线运行。兼容版可以先加载较小的运行文件进入大厅，随后 Service Worker 仍会缓存两套渲染器。首次下载流量会受 HTTP 压缩和浏览器缓存影响。账号、排行榜和多人对局仍需服务器。
 
 打开大厅左下角的画质菜单，点击「检查更新」。较窄的窗口只显示滑杆图标。按钮显示当前版本的短提交号，离线或下载失败时可联网后重试。启动、返回前台和前台每 30 分钟也会自动检查更新。新资源全部到齐后切换缓存。大厅自动刷新，游戏中等回到大厅再刷新。下载失败时旧版本继续可用。更新只清理当前路径的游戏缓存，不清理游客凭据。WebGPU 和 Canvas 共用一个 Service Worker。
 
@@ -25,8 +25,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/game"
 
 | 渲染方式 | 美术数据与运行文件 |
 | --- | --- |
-| WebGPU | `main.zip` 保存 Lua 脚本和 VG 路径。`soluna.js`、`soluna.wasm` 与包含 VG 和渐变材质的 `snake.wasm` 配套构建。 |
-| Canvas | `lite.wasm` 静态链接 VG 并嵌入路径表，`lite.js` 和 `player.js` 负责启动和绘制。 |
+| WebGPU | `main.zip` 保存 Lua 脚本、VG 路径和材质配置。`soluna.js`、`soluna.wasm` 与包含 VG 和渐变着色器的 `snake.wasm` 配套构建。浏览器通过 OffscreenCanvas 提供系统字形。 |
+| Canvas | `lite.wasm` 静态链接 VG 与 Canvas 适配器，嵌入路径表和 `vg/paint.lua`。`lite.js` 和 `player.js` 负责启动、画布管理和系统文字绘制。 |
+
+两个渲染器都使用[系统字体](online.md#系统字体)。[PWA 测试](../tests/pwa.mjs)会检查字体文件和 VG 模块的打包范围。[Nightly 校验](../tests/packages.py)还会检查各平台的安装包和内层 `main.zip`。
 
 部署整个 `$RUNNER_TEMP/game` 目录，支持子目录。源码中的 `web/` 缺少构建产物。更新素材时，整套替换同一次构建的文件，只更新 `main.zip` 会让 Canvas 继续显示旧图。PWA 所需的 180、192、512 像素 PNG 安装图标由 [snake.svg](../web/icons/snake.svg) 在打包时生成，独立于游戏素材。
 
@@ -34,7 +36,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/game"
 
 ## 打包微信小游戏
 
-微信通过 WXWebAssembly 运行单线程 Lua。`soluna.wasm` 静态链接 soluna-vg 并嵌入路径表，`vectors.js` 复用 Web Canvas 的渐变、网格缓存和蛇身绘制。联机版还链接 sproto 和 soluna-net。各平台本机凭据独立。小游戏更新下载完成后在大厅应用。
+微信通过 WXWebAssembly 运行单线程 Lua。`soluna.wasm` 与 Web Canvas 共用 VG 的几何和渐变绘制模块，并嵌入路径表及 `vg/paint.lua`。`vectors.js` 提供画布接口和蛇身绘制，文字使用微信画布的系统字体。联机版还链接 sproto 和 soluna-net。各平台本机凭据独立。小游戏更新下载完成后在大厅应用。
 
 在 Linux x64 上准备 Emscripten 4.0.17、Git、Ninja、Python 3 和 Node.js 22。以下示例打包联机版，还需要 Lua 5.4 和 LPeg。在游戏仓库根目录执行，切换版本时使用新的输出目录。
 
