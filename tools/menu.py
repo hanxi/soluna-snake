@@ -1,143 +1,73 @@
-"""Regenerate the menu sprites with cairocffi, CairoSVG and Noto Sans CJK SC."""
-import math
-import cairosvg
+"""Emit SVG paths for menu glyphs and fruit. Cairo is a build-time dependency only."""
+from pathlib import Path
+import sys
 import cairocffi as cairo
 
-ink = "405777"
-white = "ffffff"
+out = Path(sys.argv[1])
+ctx = cairo.Context(cairo.RecordingSurface(cairo.CONTENT_COLOR_ALPHA, None))
+ctx.scale(2, 2)
+ctx.select_font_face("Noto Sans CJK SC", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
 
 
-def start(width, height):
-    global canvas, c
-    canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, width*2, height*2)
-    c = cairo.Context(canvas)
-    c.scale(2, 2)
-    c.translate(width/2, height/2)
-    c.set_line_cap(cairo.LINE_CAP_ROUND)
-    c.set_line_join(cairo.LINE_JOIN_ROUND)
+def save(name, w, h, body):
+    (out / (name + ".svg")).write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w*2}" height="{h*2}" '
+        f'viewBox="{-w/2} {-h/2} {w} {h}" stroke-linejoin="round" stroke-linecap="round">{body}</svg>')
 
 
-def save(name):
-    canvas.write_to_png("art/"+name+".png")
+def text(label, x, size, color="405777", y=0):
+    ctx.set_font_size(size)
+    glyphs = ctx.get_scaled_font().text_to_glyphs(0, 0, label, with_clusters=False)
+    if any(index == 0 for index, *_ in glyphs):
+        raise RuntimeError(f"Missing glyph in {label!r}. Install Noto Sans CJK SC.")
+    left, top, w, h, *_ = ctx.text_extents(label)
+    ctx.new_path()
+    ctx.move_to(x-left-w/2, y-top-h/2)
+    ctx.text_path(label)
+    d = "".join("MLCZ"[op] + " ".join(map(str, pts)) for op, pts in ctx.copy_path())
+    return f'<path fill="#{color}" d="{d}"/>'
 
 
-def rgb(h):
-    return tuple(v/255 for v in bytes.fromhex(h))
+save("wordmark", 460, 128,
+     text("贪吃蛇", -111, 72, "ffffff", 3) + text("大冒险", 111, 72, "ffffff", 3)
+     + text("贪吃蛇", -111, 72) + text("大冒险", 111, 72, "e86e37"))
+save("joining", 310, 48, text("正在连接…", 0, 26))
+save("unavailable", 310, 48, text("连接失败，请重试", 0, 26))
+save("online", 492, 184, text("在线游戏", 32, 39) + """
+    <g transform="translate(-88 0)" stroke="#ff8045" stroke-width="4" fill="none">
+      <circle r="21"/><ellipse rx="9.45" ry="21"/><path d="M-20 0H20"/>
+    </g>""")
+save("offline", 492, 184, text("单机游戏", 32, 39) + """
+    <g transform="translate(-88 0)">
+      <path stroke="#ff8045" stroke-width="4" fill="none"
+        d="M-16 -16 C-25 -14 -30 27 -16 16 L-8 8 H8 L16 16 C30 27 25 -14 16 -16 Z
+           M-15 -3 H-5 M-10 -8 V2"/>
+      <circle cx="8" cy="-1" r="2.6" fill="#ff8045"/>
+      <circle cx="15" cy="-6" r="2.6" fill="#ff8045"/>
+    </g>""")
+save("home", 48, 48, """<path fill="#ff8045" stroke="#ff8045" stroke-width="3"
+    d="M-20 -2 L0 -19 L20 -2 H15 V16 H6 V2 H-6 V16 H-15 V-2 Z"/>""")
+save("nickname", 418, 92, """
+    <defs><linearGradient id="field" x2="0%" y2="100%">
+      <stop stop-color="#b9c6d9"/><stop offset=".15" stop-color="#d5deeb"/>
+      <stop offset=".6" stop-color="#e0e7f1"/><stop offset="1" stop-color="#e8edf5"/>
+    </linearGradient></defs>
+    <rect x="-201" y="-35" width="402" height="74" rx="37" fill="white" opacity=".88"/>
+    <rect x="-201" y="-37" width="402" height="74" rx="37" fill="url(#field)"/>
+    <path transform="translate(162 0) rotate(45)" fill="#ff8045"
+        d="M-5 -16 H5 V-11 H-5Z M-5 -9 H5 V10 H-5Z M-5 12 L0 18 L5 12Z"/>""")
+save("play", 40, 40, '<path d="M-4.5 -8.5 L8.5 0 L-4.5 8.5Z" fill="#fa784b"/>')
+save("pause", 40, 40, '<path d="M-4 -5.5V6 M4 -5.5V6" stroke="#fa784b" stroke-width="4" fill="none"/>')
+save("retry", 40, 40, """
+    <path d="M4 -6.5 A7.5 7.5 0 1 1 -7 -3" stroke="#fa784b" stroke-width="2.4" fill="none"/>
+    <path d="M-10 -7.5 L-2.5 -2 L-10 -.5Z" fill="#fa784b"/>""")
+github = Path("tools/github.svg").read_text().replace('="24"', '="96"')
+(out / "github.svg").write_text(github)
 
+ctx.select_font_face("Noto Sans CJK SC", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+for digit in "0123456789":
+    save(digit, 34, 60, text(digit, 0, 52, "30405a", -1))
 
-def paint(h, alpha=1):
-    c.set_source_rgba(*rgb(h), alpha)
-
-
-def pill(x, y, w, h):
-    r = h/2
-    c.new_path()
-    c.arc(x+w/2-r, y, r, -math.pi/2, math.pi/2)
-    c.arc(x-w/2+r, y, r, math.pi/2, math.pi*1.5)
-    c.close_path()
-
-
-def raised(w, h):
-    # Integrate soft shadows from opposite sides of the matte surface.
-    for sign, color, strength in ((1, "526689", .48), (-1, white, 1.45)):
-        for i in range(-25, 26):
-            paint(color, strength * math.exp(-.5*(i/10)**2)/25)
-            pill(sign*9, sign*10, w+2*i, h+2*i)
-            c.fill()
-    pill(0, 0, w, h)
-    grad = cairo.LinearGradient(-h*.35, -h*.5, h*.35, h*.5)
-    grad.add_color_stop_rgb(0, *rgb("eef2f8"))
-    grad.add_color_stop_rgb(1, *rgb("dce3ee"))
-    c.set_source(grad)
-    c.fill()
-
-
-def text(label, x, size, color):
-    paint(color)
-    c.select_font_face("Noto Sans CJK SC", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-    c.set_font_size(size)
-    left, top, w, h, *_ = c.text_extents(label)
-    c.move_to(x-left-w/2, -top-h/2)
-    c.show_text(label)
-
-
-for online, name in ((True, "online"), (False, "offline")):
-    start(492, 184)
-    raised(402, 104)
-    text("在线游戏" if online else "单机游戏", 32, 39, ink)
-    paint("ff8045")
-    c.translate(-88, 0)
-    c.new_path()
-    c.set_line_width(4)
-    if online:
-        c.arc(0, 0, 21, 0, math.tau)
-        c.stroke()
-        c.save()
-        c.scale(.45, 1)
-        c.arc(0, 0, 21, 0, math.tau)
-        c.restore()
-        c.stroke()
-        c.move_to(-20, 0)
-        c.line_to(20, 0)
-        c.stroke()
-    else:
-        c.move_to(-16, -16)
-        c.curve_to(-25, -14, -30, 27, -16, 16)
-        c.line_to(-8, 8)
-        c.line_to(8, 8)
-        c.line_to(16, 16)
-        c.curve_to(30, 27, 25, -14, 16, -16)
-        c.close_path()
-        c.stroke()
-        c.move_to(-15, -3)
-        c.line_to(-5, -3)
-        c.move_to(-10, -8)
-        c.line_to(-10, 2)
-        c.stroke()
-        for x, y in ((8, -1), (15, -6)):
-            c.arc(x, y, 2.6, 0, math.tau)
-            c.fill()
-    save(name)
-
-start(168, 168)
-raised(94, 94)
-save("button")
-
-start(352, 168)
-raised(278, 94)
-paint("ff8045")
-for x, y in [(1, 9), (-3, -8), (6, -2), (12, -12), (18, -2), (27, -8), (23, 9)]:
-    c.line_to(x, y)
-c.fill()
-save("score")
-
-start(48, 48)
-paint("ff8045")
-c.set_line_width(3)
-for x, y in [(-20, -2), (0, -19), (20, -2), (15, -2), (15, 16),
-             (6, 16), (6, 2), (-6, 2), (-6, 16), (-15, 16), (-15, -2)]:
-    c.line_to(x, y)
-c.close_path()
-c.fill_preserve()
-c.stroke()
-save("home")
-
-cairosvg.svg2png(url="tools/github.svg", write_to="art/github.png",
-                 output_width=96, output_height=96)
-
-for label, name in (("正在连接…", "joining"), ("连接失败，请重试", "unavailable")):
-    start(310, 48)
-    text(label, 0, 26, ink)
-    save(name)
-
-start(460, 128)
-for offset, colors in ((3, (white, white)), (0, (ink, "e86e37"))):
-    c.save()
-    c.translate(0, offset)
-    text("贪吃蛇", -111, 72, colors[0])
-    text("大冒险", 111, 72, colors[1])
-    c.restore()
-save("wordmark")
 
 # Same 68px canvas and contact point as fruitShade.
 def fruit(name, light, dark, body):
@@ -145,7 +75,7 @@ def fruit(name, light, dark, body):
     <defs><radialGradient id="skin" cx="32%" cy="22%" r="79%">
     <stop stop-color="#{light}"/><stop offset="1" stop-color="#{dark}"/>
     </radialGradient></defs>{body}</svg>"""
-    cairosvg.svg2png(bytestring=svg.encode(), write_to="art/"+name+".png")
+    (out / (name + ".svg")).write_text(svg)
 
 
 fruit("orange", "ffdc62", "f46b14", """
@@ -169,25 +99,3 @@ fruit("berry", "ff887a", "dc1547", """
     <g fill="#ffefaa">
 """ + "".join(f'<ellipse cx="{x}" cy="{y}" rx="2.4" ry="3.5"/>'
               for x,y in [(20,31),(34,35),(48,31),(26,43),(42,43),(34,53)]) + "</g>")
-
-# Recessed nickname field with an orange pencil.
-start(418, 92)
-pill(0, 2, 402, 74)
-paint(white, .88)
-c.fill()
-pill(0, 0, 402, 74)
-shade = cairo.LinearGradient(0, -37, 0, 37)
-for stop, color in [(0, "b9c6d9"), (.15, "d5deeb"), (.6, "e0e7f1"), (1, "e8edf5")]:
-    shade.add_color_stop_rgb(stop, *rgb(color))
-c.set_source(shade)
-c.fill()
-c.translate(162, 0)
-c.rotate(math.pi/4)
-paint("ff8045")
-c.rectangle(-5, -16, 10, 5)
-c.rectangle(-5, -9, 10, 19)
-c.move_to(-5, 12)
-c.line_to(0, 18)
-c.line_to(5, 12)
-c.fill()
-save("nickname")

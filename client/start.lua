@@ -20,11 +20,6 @@ local function save(token)
 end
 
 return function(url)
-    if not pcall(require,"sproto.core") then
-        local lib=assert(package.searchpath("snake_net",package.cpath))
-        local init=assert(package.loadlib(lib,"extlua_init"))
-        require("soluna.extlua").load(init)
-    end
     local codec=require("sproto").new(assert(file.load("snake.spb")))
     local ca=file.exist("cacert.pem") and file.load("cacert.pem")
     local account=require("client.account")(url,codec,ca,read(),save)

@@ -4,33 +4,37 @@
 
 ## 本地启动
 
-从仓库根目录初始化依赖。服务端只需要 SkyExt、Skynet 及其库，构建客户端和运行完整测试还需要两个 Soluna 扩展。
+以下步骤在本机启动联机服务和网页客户端。如果只想预览素材，可以直接[运行桌面单机版](../README.md#从源码运行)或[构建单机网页](distribution.md#构建和部署-web)。
+
+先从仓库根目录初始化服务端依赖并启动容器。
 
 ```sh
 git submodule update --init 3rd/skyext
 git -C 3rd/skyext submodule update --init --recursive skynet 3rd
-git submodule update --init --recursive 3rd/soluna-net 3rd/soluna-sproto
 docker compose -f compose.yaml -f compose.local.yaml up -d --build
 ```
 
 [本地配置](../compose.local.yaml) 在 `127.0.0.1:8080` 提供网关，默认浏览器来源为 `http://127.0.0.1:8000`。可用 `PORT` 及 `WEB_ORIGIN` 改端口和来源。浏览器的协议、域名和端口需与来源一致。仅在容器私有网络内连接 MongoDB。停服后保留命名卷 `mongo-data`。
 
-```sh
-docker compose -f compose.yaml -f compose.local.yaml down
-```
+接着准备 [Web 构建工具](distribution.md#构建和部署-web)，另装 Lua 5.4 和 LPeg 用于编译联机协议。启用 Emscripten 4.0.17 后，用 Bash 执行以下命令。[tools/deps.sh](../tools/deps.sh) 会自动初始化 soluna-vg 和 libtess2。
 
-使用已启用 Emscripten 4.0.17 的 Bash 环境构建网页，需要 Git、Python 3、Lua 5.4、LPeg、Ninja 和 zip。构建使用 [tools/deps.sh](../tools/deps.sh) 固定的 Soluna 版本。可通过 `LUAMAKE` 指向本机的 luamake 1.11。
-
-```sh
-mkdir -p tmp
-export RUNNER_TEMP=$(mktemp -d "$PWD/tmp/build-XXXXXX")
-export GITHUB_SHA=$(git rev-parse HEAD)
+```bash
+git submodule update --init --recursive 3rd/soluna-net 3rd/soluna-sproto
+export RUNNER_TEMP="$PWD/dist/web-online"
+export GITHUB_SHA="$(git rev-parse HEAD)"
+export GITHUB_RUN_ID="$(date +%s)"
 export SNAKE_WS=ws://127.0.0.1:8080/ws/v2
 bash .github/web.sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/game"
 ```
 
-用浏览器打开 [本地游戏](http://127.0.0.1:8000/)。需要直接检查 Canvas 时可加 `?lite=1`。每次切换联机与单机配置应使用新的构建目录。
+用浏览器打开[本地游戏](http://127.0.0.1:8000/)。需要直接检查 Canvas 时可加 `?lite=1`。修改 `PORT` 或 `WEB_ORIGIN` 后，要相应调整 `SNAKE_WS` 或本地 HTTP 服务地址。
+
+测试结束后，按 Ctrl+C 停止网页服务，再运行下列命令停止游戏服务和 MongoDB。
+
+```sh
+docker compose -f compose.yaml -f compose.local.yaml down
+```
 
 ## 复用现有 Cloudflare Tunnel
 
@@ -112,7 +116,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/game"
 
 ## 本地验证
 
-Linux 需安装 Git、C 编译器、make、autoconf、libtool、OpenSSL 开发包、curl 和 Docker。准备好上面的子模块后，在仓库根目录运行以下命令。
+Linux 需安装 Git、C 编译器、make、autoconf、libtool、OpenSSL 开发包、curl、Docker 和 Node.js。准备好[本地启动](#本地启动)中的服务端和网络子模块后，在仓库根目录运行以下命令。只检查矢量素材可单独运行[网格测试](art.md#检查网格与画面)。
 
 ```sh
 mkdir -p tmp
@@ -129,7 +133,7 @@ node tests/browser.mjs
 
 ## 浏览器兼容模式
 
-点击首页左下角的「画质」可查看当前渲染方式和画布像素尺寸。若显示 Canvas 兼容版，下方会列出本次选择原因。Chrome 和微信都按[实际能力](../web/display.js)判断。Soluna 多线程版需要安全上下文、可用的硬件 WebGPU 适配器、跨源隔离和共享内存（`SharedArrayBuffer`）。微信内页面未隔离时直接进入兼容版。其他浏览器会尝试通过 Service Worker 建立隔离，最多重载一次。
+点击首页左下角的画质按钮（小窗口显示滑杆图标），可查看当前渲染方式和画布像素尺寸。若显示 Canvas 兼容版，下方会列出本次选择原因。Chrome 和微信都按[实际能力](../web/display.js)判断。Soluna 多线程版需要安全上下文、可用的硬件 WebGPU 适配器、跨源隔离和共享内存（`SharedArrayBuffer`）。微信内页面未隔离时直接进入兼容版。其他浏览器会尝试通过 Service Worker 建立隔离，最多重载一次。
 
 浏览器估算的 2G、3G 网速不会触发切换。多线程版加载超过 2.5 秒时，可以手动选择更小的安装包。浏览器开启节省流量或链接指定 [`?lite=1`](https://hanxi.cc/soluna-snake/?lite=1) 时直接下载兼容版。点击「尝试 WebGPU」或打开 [`?lite=0`](https://hanxi.cc/soluna-snake/?lite=0) 可以跳过这两项偏好，重新检测图形能力。兼容版需要 WebAssembly 和 Canvas 2D，联机还需要 WebSocket。
 
@@ -145,21 +149,31 @@ node tests/browser.mjs
 
 两版共用[帧率调度](../web/frames.js)。以触控为主的设备对局上限为 60 帧/秒，桌面上限为 120 帧/秒，实际帧率取决于屏幕刷新率和设备性能。菜单上限为 20 帧/秒，联机等待、阵亡或重连时上限为 30 帧/秒。单机暂停画面稳定后停止连续绘制，输入或窗口变化会唤醒。网页进入后台后停止绘制并暂停音频，联机房间仍会继续模拟。
 
-[兼容版构建脚本](../tools/lite.sh) 使用与 Soluna 相同版本的 Lua，把游戏脚本和贴图嵌入 lite.wasm。联机包同时链接 soluna-net 的浏览器桥和 sproto。两版共用昵称存储、游戏规则、房间和协议。兼容版使用系统字体。请用 [Web 构建脚本](../.github/web.sh) 生成并部署完整的 game 目录，保留 frames.js、display.js、player.js、lite.js、lite.wasm、LICENSE.lua 及原有文件。运行 `node tests/browser.mjs` 验证渲染方式选择和跨源隔离重试，运行 `node tests/frames.mjs` 验证画质切换、分辨率恢复和帧率调度。
+两版共用[矢量素材](art.md)、昵称存储、游戏规则、房间和协议。兼容版使用系统字体。两套渲染器的文件与缓存更新方式见[构建和部署 Web](distribution.md#构建和部署-web)。运行 `node tests/browser.mjs` 验证渲染方式选择和跨源隔离重试，运行 `node tests/frames.mjs` 验证画质切换、分辨率恢复和帧率调度。
 
 ## 客户端构建
 
-仅构建客户端时执行 `git submodule update --init --recursive 3rd/soluna-net 3rd/soluna-sproto`，包括网络库下的 lsocket、mbedTLS 和协议库下的 cloudwu/sproto。
+根目录 [make.lua](../make.lua) 设置 `lm.soluna_root`，从 [soluna-vg](https://github.com/hanxi/soluna-vg) 导入包含 libtess2 的 `soluna_vg_src`。各平台用同一套 VG 源码，无需单独编译或分发 `vg.so`。[tools/extension.sh](../tools/extension.sh) 根据 `TARGET` 选择 LuaMake 目标、编译器和输出目录。
 
-根目录 [make.lua](../make.lua) 设置 lm.soluna_root 后导入两个库。soluna_net_src 负责网络传输及平台链接选项，soluna_sproto_src 负责协议 C 模块。游戏的 client/extension.c 使用两个 register.h 注册模块，共享唯一的 extlua_init。单库独立构建见 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。
+| `TARGET` | LuaMake 目标 | 构建产物和用途 |
+| --- | --- | --- |
+| `linux`、`macos`、`windows` | `snake` | `snake.so` 或 `snake.dll`，与 `main.zip` 放在同一目录 |
+| `android` | `snake` | [Android 脚本](../.github/android.sh)将各架构的 `snake.so` 改名为 `libsnake.so`，放入 APK 的 `lib/<ABI>/` |
+| `web` | `snake` | WebGPU 的 `snake.wasm`，与 Soluna 主模块配套发布 |
+| `canvas` | `snake_vg` | 静态库 `libsnake_vg.a`，由 [Canvas](../tools/lite.sh) 和[微信](../tools/wechat.sh)构建脚本链接到单线程 WASM |
+| `test` | `vectors` | Linux 下的[无窗口网格测试](art.md#检查网格与画面) |
 
-Linux 本机准备 PATH 中的 soluna、Git、GCC、Ninja、Lua 5.4、LPeg、Python 3 和 zip。以下示例在全新的构建目录打包，工具链使用 Soluna 自带的 Linux x64 luamake，也可以通过 LUAMAKE 指定本机的 1.11 可执行文件。
+桌面、Android 和 WebGPU 共用 [client/extension.c](../client/extension.c) 的 `extlua_init`，注册 `ext.vg` 和渐变材质。[main.game](../main.game) 在启动时加载 `snake`。设置 `SNAKE_WS` 后，扩展还会包含 [soluna-net](https://github.com/hanxi/soluna-net) 和 [soluna-sproto](https://github.com/hanxi/soluna-sproto)。编译扩展和[打包资源](../tools/assets.sh)时应使用相同的 `SNAKE_WS` 设置，单机和联机使用独立输出目录。
+
+### Linux 联机包
+
+将 `soluna` 放进 `PATH`，准备 Git、GCC、Ninja、Python 3、Lua 5.4、LPeg 和 zip。在仓库根目录执行。下面的示例连接[本地网关](#本地启动)，发布时将 `SNAKE_WS` 换成目标服务器的 WSS 地址。
 
 ~~~bash
+git submodule update --init --recursive 3rd/soluna-net 3rd/soluna-sproto
 mkdir -p tmp
 export RUNNER_TEMP=$(mktemp -d "$PWD/tmp/build-XXXXXX")
-export SNAKE_WS=wss://snake.hanxi.cc/ws/v2
-export GITHUB_SHA=$(git rev-parse HEAD)
+export SNAKE_WS=ws://127.0.0.1:8080/ws/v2
 source tools/deps.sh
 OUT="$RUNNER_TEMP/desktop" TARGET=linux bash tools/extension.sh
 bash tools/assets.sh "$RUNNER_TEMP/assets"
@@ -167,8 +181,12 @@ bash tools/assets.sh "$RUNNER_TEMP/assets"
 (cd "$RUNNER_TEMP/desktop" && soluna main.zip)
 ~~~
 
-若预编译工具提示 GLIBC 版本不匹配，可在本机从源码构建 [luamake](https://github.com/actboy168/luamake)，将 `LUAMAKE` 设为其可执行文件的绝对路径。
+默认使用 Soluna 自带的 Linux x64 LuaMake。若预编译工具提示 GLIBC 或 CXXABI 版本不匹配，可在本机从源码构建 [LuaMake](https://github.com/actboy168/luamake) 1.11，在执行构建脚本前将 `LUAMAKE` 设为其可执行文件的绝对路径。
 
-Web 构建先启用 Emscripten 4.0.17，执行 `bash .github/web.sh`。Nightly 在 Linux 上用 MinGW-w64 构建 Windows、Zig 交叉编译 macOS ARM64、Android NDK 28 构建 arm64-v8a 和 x86_64。tools/extension.sh 负责给 luamake 传递编译器、平台和输出目录。各目标使用独立构建目录。
+### 其他平台
 
-首页根据窗口尺寸适配，背景蛇与游戏共享绘制逻辑。未配置 SNAKE_WS 的发行包只显示单机入口。菜单贴图已随项目提交，调整视觉时安装 Python 包 cairocffi、CairoSVG 和系统字体 Noto Sans CJK SC，再运行 `python3 tools/menu.py`。执行 `lua tests/menu.lua` 验证横屏、竖屏和方形窗口的按键区域。
+- [Web 构建](../.github/web.sh)通过 [tools/web.lua](../tools/web.lua) 将当前的 `snake.wasm` 传给 Soluna 链接器，使主模块导出 VG 和 libtess2 所需的函数与异常标签。若出现 `__c_longjmp` 缺失，请[重新构建并部署整个 Web 目录](distribution.md#构建和部署-web)。
+- [微信小游戏](distribution.md#打包微信小游戏)与 Web Canvas 共用静态库和绘图代码。使用自己的引擎分支时，记得[初始化 VG 子模块](distribution.md#使用本地引擎)。
+- [Nightly](../.github/workflows/nightly.yml) 在 Linux 上用 MinGW-w64 构建 Windows x64、Zig 交叉编译 macOS ARM64、Android NDK 28 构建 arm64-v8a 和 x86_64。[打包脚本](../.github/package.sh)会核对 APK 中的 VG 路径表和两个架构的扩展。
+
+修改美术后，按[矢量素材维护指南](art.md)更新路径并检查画面。`lua tests/menu.lua` 检查横屏、竖屏和方形窗口的按键区域，`lua tests/ui.lua` 检查圆角面板的对称性、覆盖范围和绘制次数。

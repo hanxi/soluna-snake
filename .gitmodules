@@ -7,3 +7,6 @@
 [submodule "3rd/skyext"]
 	path = 3rd/skyext
 	url = https://github.com/hanxi/skyext.git
+[submodule "3rd/soluna-vg"]
+	path = 3rd/soluna-vg
+	url = https://github.com/hanxi/soluna-vg.git

@@ -1,14 +1,12 @@
 const revision="BUILD_REVISION"
-const online="BUILD_ONLINE"==="yes"
 const prefix="pebble:"+self.registration.scope+":"
 const current=prefix+revision
 const assetURL=path=>self.registration.scope+path+"?v="+revision
 const assets=[
   "index.html","frames.js","display.js","manifest.webmanifest",
   "icons/180.png","icons/192.png","icons/512.png",
-  "player.js","lite.js","lite.wasm","main.zip","asset.zip","soluna.js","soluna.wasm"
+  "player.js","lite.js","lite.wasm","main.zip","soluna.js","soluna.wasm","snake.wasm"
 ]
-if (online) assets.push("snake_net.wasm")
 
 self.addEventListener("install",event=>event.waitUntil((async()=>{
   const cache=await caches.open(current)

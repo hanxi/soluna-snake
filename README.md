@@ -1,8 +1,8 @@
 # 贪吃蛇大冒险（Pebble Snake）
 
-[安装 PWA、微信小游戏打包与提审](docs/distribution.md)
-
 [在线试玩](https://hanxi.cc/soluna-snake/) · [高清试玩](https://hanxi.cc/soluna-snake/?quality=high) · [直接打开兼容版](https://hanxi.cc/soluna-snake/?lite=1) · [下载 Nightly](https://github.com/hanxi/soluna-snake/releases/tag/nightly) · [联机与部署](docs/online.md)
+
+[安装 PWA 与打包微信小游戏](docs/distribution.md) · [从源码运行](#从源码运行) · [修改矢量素材](docs/art.md)
 
 用 [Soluna](https://github.com/cloudwu/soluna) 和 Lua 开发的贪吃蛇游戏。拖动摇杆或滑动屏幕控制方向，吃水果变长。橙子、梨、葡萄和草莓分别值 5、10、20 和 40 分，随机刷新概率分别为 50%、28%、12% 和 10%。可以从自己的身体穿过，撞到其他蛇会死亡。视觉设计参考 @awe0_io 的贪吃蛇视频。
 
@@ -21,17 +21,17 @@
 
 | 角色 | 蛇币 | 技能乱斗中的能力 |
 | --- | ---: | --- |
-| <img src="art/power1.png" width="28" alt=""> 普通小蛇 | 20000 | 吃果实成长，初始拥有 |
-| <img src="art/power2.png" width="28" alt=""> 货车小贪吃蛇 | 20000 | 开局 3 分钟撞蛇不死，其他蛇撞你会死，仍可被技能击中 |
-| <img src="art/power3.png" width="28" alt=""> 黑洞小蛇 | 20000 | 选择视野内空地，整条蛇瞬移，10 次 |
-| <img src="art/power4.png" width="28" alt=""> 火龙小蛇 | 20000 | 沿前进方向发射火球，击杀第一个命中的目标，5 次 |
-| <img src="art/power5.png" width="28" alt=""> 炸弹小蛇 | 20000 | 向前投弹，落地 1 秒后爆炸，击杀圈内敌人，5 次 |
-| <img src="art/power6.png" width="28" alt=""> 雪人小蛇 | 20000 | 发射雪球，冻结命中目标 10 秒，10 枚 |
-| <img src="art/power7.png" width="28" alt=""> 透明小蛇 | 20000 | 开局自动隐身 5 分钟，其他蛇看不到你，技能打不到你，仍要避开蛇身 |
-| <img src="art/power8.png" width="28" alt=""> 法术小蛇 | 20000 | 初始可发射一次豌豆，每次分裂数量翻倍，最多 128 颗，每颗击杀一个目标 |
-| <img src="art/power9.png" width="28" alt=""> 吸管小蛇 | 20000 | 每局 5 次。吸走最近的 500 颗葡萄（不足时吸走全部，不计分或增长），变身地鼠 20 秒，免疫攻击并可撞击敌人。 |
-| <img src="art/power10.png" width="28" alt=""> 无敌小蛇 | 1000000 | 无限次，手动开启后持续至死亡。免疫碰撞和技能，两条开启无敌的小蛇相撞时双方死亡。 |
-| <img src="art/power11.png" width="28" alt=""> 飞行小蛇 | 100000 | 每局一次，起飞后再按技能轰炸地球并降落，消灭除自己和已开启无敌的小蛇外的所有蛇。 |
+| 普通小蛇 | 20000 | 吃果实成长，初始拥有 |
+| 货车小贪吃蛇 | 20000 | 开局 3 分钟撞蛇不死，其他蛇撞你会死，仍可被技能击中 |
+| 黑洞小蛇 | 20000 | 选择视野内空地，整条蛇瞬移，10 次 |
+| 火龙小蛇 | 20000 | 沿前进方向发射火球，击杀第一个命中的目标，5 次 |
+| 炸弹小蛇 | 20000 | 向前投弹，落地 1 秒后爆炸，击杀圈内敌人，5 次 |
+| 雪人小蛇 | 20000 | 发射雪球，冻结命中目标 10 秒，10 枚 |
+| 透明小蛇 | 20000 | 开局自动隐身 5 分钟，其他蛇看不到你，技能打不到你，仍要避开蛇身 |
+| 法术小蛇 | 20000 | 初始可发射一次豌豆，每次分裂数量翻倍，最多 128 颗，每颗击杀一个目标 |
+| 吸管小蛇 | 20000 | 每局 5 次。吸走最近的 500 颗葡萄（不足时吸走全部，不计分或增长），变身地鼠 20 秒，免疫攻击并可撞击敌人。 |
+| 无敌小蛇 | 1000000 | 无限次，手动开启后持续至死亡。免疫碰撞和技能，两条开启无敌的小蛇相撞时双方死亡。 |
+| 飞行小蛇 | 100000 | 每局一次，起飞后再按技能轰炸地球并降落，消灭除自己和已开启无敌的小蛇外的所有蛇。 |
 
 网页版自动选择 WebGPU 或 Canvas，可在首页左下角切换画质。详见[浏览器兼容模式](docs/online.md#浏览器兼容模式)。右下角的 GitHub 按钮打开[项目仓库](https://github.com/hanxi/soluna-snake)。
 
@@ -39,7 +39,7 @@
 
 [查看构建记录](https://github.com/hanxi/soluna-snake/actions/workflows/nightly.yml)
 
-每天北京时间 03:00 触发构建，成功后更新同一个 Nightly 预发布版本。桌面包内含 Soluna 和游戏资源，请完整解压后运行。
+每天北京时间 03:00 触发构建，成功后更新同一个 Nightly 预发布版本。桌面包内含 Soluna、`main.zip` 和绘图扩展（Windows 为 `snake.dll`，Linux 和 macOS 为 `snake.so`）。请完整解压，保留这三个文件在同一目录。
 
 | 平台 | 启动方式 |
 | --- | --- |
@@ -48,16 +48,31 @@
 | Linux x64 | 在解压目录运行 `./Pebble.command` |
 | Android arm64-v8a / x86_64 | 安装 APK。每次构建使用新的调试签名，更新前需卸载旧版 |
 | Web | 解压到支持 HTTPS 的静态站点，或直接[在线试玩](https://hanxi.cc/soluna-snake/) |
+| 微信小游戏 | 在微信开发者工具中[导入压缩包里的 `wechat` 目录](docs/distribution.md#预览和提审) |
 
 发布页附有 `SHA256SUMS`，可用于核对下载文件。
 
 ## 从源码运行
 
-从 [Soluna Releases](https://github.com/cloudwu/soluna/releases/tag/nightly) 下载适合你系统的可执行文件。将其命名为 `soluna`（Windows 下为 `soluna.exe`）并放入 `PATH`，在项目根目录运行以下命令可启动单机版。
+以下命令在 Linux x64 上构建并运行单机版。将下载的 [Soluna](https://github.com/cloudwu/soluna/releases/tag/nightly) 命名为 `soluna`，赋予执行权限并放进 `PATH`。准备 Git、GCC、Ninja 和 Python 3，在仓库根目录用 Bash 执行。首次构建会下载固定版本的 Soluna 源码和工具，并初始化 soluna-vg 和 libtess2 子模块。
 
-```sh
-soluna main.game
+```bash
+unset SNAKE_WS
+export RUNNER_TEMP="$PWD/dist/solo"
+mkdir -p "$RUNNER_TEMP"
+source tools/deps.sh
+TARGET=linux OUT="$RUNNER_TEMP/desktop" bash tools/extension.sh
+bash tools/assets.sh "$RUNNER_TEMP/desktop"
+(cd "$RUNNER_TEMP/desktop" && soluna main.game)
 ```
+
+单机版也要加载 `snake` 扩展。在同一构建目录下，改好 Lua 或重新生成路径表后，重新执行最后两行即可。修改 C 或着色器后，从编译扩展那行开始执行。联机版、其他平台和 LuaMake 版本问题见[客户端构建](docs/online.md#客户端构建)。
+
+## 矢量素材
+
+游戏美术随包提供 [VG 路径表](art/paths.lua)和 [Lua 形状定义](art/shapes.lua)，合计约 124 KiB。各端启动时用 [soluna-vg](https://github.com/hanxi/soluna-vg) 生成网格，运行时无需解析 SVG 或加载 PNG 贴图。原生端和 WebGPU 复用 [Soluna Playground](https://github.com/hanxi/soluna_playground) 的遮罩与色带渐变，Canvas 和微信用同一份路径与色标绘制离屏缓存。
+
+日常构建直接使用仓库里的路径表。修改蛇身配色、绘制新图标或重新生成路径时，参见[矢量素材维护指南](docs/art.md)，其中包含源文件对照、生成命令和网格测试。
 
 ## 操作
 
@@ -80,8 +95,7 @@ soluna main.game
 
 - [本地部署](docs/online.md#本地启动)使用单节点 [SkyExt](https://github.com/hanxi/skyext) 和 MongoDB。无需 Redis 或 etcd。现有 Cloudflare Tunnel 的启动方式见[部署指南](docs/online.md#复用现有-cloudflare-tunnel)。
 - 联机包需要打包[协议](shared/snake.sproto)、服务器地址和网络扩展。见[客户端构建](docs/online.md#客户端构建)。[Pages](.github/workflows/pages.yml) 和 [Nightly](.github/workflows/nightly.yml) 从仓库变量 `SNAKE_WS` 读取地址，留空时只打包单机入口。
-- 蛇的[造型和配色](client/appearance.lua)由各端共用。[蛇身](tools/snake.cjs)和[角色、蛇币及小地图](tools/roles.cjs)的 PNG 已随项目提供。重新生成时在安装了 `@resvg/resvg-js` 2.6.2 的 Node.js 环境中运行 `node tools/snake.cjs` 和 `node tools/roles.cjs`。
 
 ## 许可
 
-项目代码和原创美术使用 [MIT 许可证](LICENSE)。另见 [Soluna 运行时许可](web/LICENSE)、[GitHub Octicons 许可](art/LICENSE.octicons) 和 [Noto Sans SC 字体许可](client/fonts/OFL.txt)。
+项目代码和原创美术使用 [MIT 许可证](LICENSE)。渐变代码改编自 Soluna Playground，遵循 [Apache-2.0](art/LICENSE.playground)。另见 [Soluna 运行时许可](web/LICENSE)、[soluna-vg 许可](https://github.com/hanxi/soluna-vg/blob/5849dd7414baf3d2616f12fa39fd1d939f74233a/LICENSE)、[libtess2 许可](https://github.com/memononen/libtess2/blob/8dbd6483e920311a58c9af10a10beb278efebc36/LICENSE.txt)、[GitHub Octicons 许可](art/LICENSE.octicons) 和 [Noto Sans SC 字体许可](client/fonts/OFL.txt)。

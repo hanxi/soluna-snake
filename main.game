@@ -1,7 +1,11 @@
 entry : main.lua
 width : 480
 height : 660
-texture_size : 2048
+shape_vertex_max : 393216
+extlua_preload : snake
+extlua_entry : extlua_init
+extlua_material : gradient
+extlua_material_path : client/material/?.lua
 high_dpi : true
 background : 0xe5eaf2
 sprite_sampler :

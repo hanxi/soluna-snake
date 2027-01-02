@@ -14,14 +14,14 @@ if [[ -n ${WECHAT_APPID:-} ]]; then
 fi
 cp LICENSE "$out/LICENSE"
 cp "$ENGINE/LICENSE" "$out/LICENSE.soluna"
-cp -r "$assets/art" "$out/"
-(cd "$out" && printf "module.exports=[" > images.js && printf '"%s", ' art/*.png >> images.js && echo "]" >> images.js)
-# Share the contour renderer without importing DOM or browser scheduling code.
-sed -n '/^const shadows=/,$p' web/lite/player.js | sed 's/^export function/function/' > "$out/trail.js"
-echo 'module.exports=drawTrail' >> "$out/trail.js"
+mkdir -p "$out/art"
+mv "$assets/art/"{*.wav,LICENSE.*} "$out/art/"
+# Share both SVG-free Canvas renderers without importing browser APIs.
+sed -n '/^const shadows=/,$p' web/lite/player.js | sed 's/^export function/function/' > "$out/vectors.js"
+echo 'module.exports={drawTrail,vectorCache}' >> "$out/vectors.js"
+rm "$assets/client/gradient.lua" "$assets/client/material/gradient.lua"
 cp web/lite/canvas.lua "$assets/"
-rm -r "$assets/art"
-args=()
+source tools/canvas.sh
 if [[ -n ${SNAKE_WS:-} ]]; then
     proto=3rd/soluna-sproto/3rd/sproto
     rm -r "$assets/client/fonts"

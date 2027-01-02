@@ -43,12 +43,15 @@ button:focus:not(:focus-visible),summary:focus:not(:focus-visible),a:focus:not(:
 #options p{font-size:13px;margin:12px 2px 0}
 #options #reason,#options #hint{font-weight:400;color:#546985;margin-top:4px}
 #options #hint{margin-top:12px}
-@media(max-height:500px),(max-width:440px) and (max-aspect-ratio:1/1) and (min-aspect-ratio:3/4){
+/* The bottom row of the lobby reaches the controls on shorter screens.
+   Leave room for the role catalog label and its touch target. */
+@media(max-height:500px),(max-width:820px) and (min-aspect-ratio:3/5){
   #quality-name{display:none}
   #quality summary{padding:0 10px}
 }
-@media(max-width:380px) and (max-height:420px){
-  #quality summary{font-size:0;gap:0}
+@media(max-width:560px) and (min-aspect-ratio:3/5){
+  #quality{left:max(8px,env(safe-area-inset-left))}
+  #quality summary{font-size:0;gap:0;padding:0 11px}
 }
 </style>
 <main>
@@ -167,14 +170,14 @@ async function start() {
   slowTimer=setTimeout(()=>{ smaller.hidden=false },2500)
   const [{default:createApp},files]=await Promise.all([
     import("./soluna.js"+version),
-    Promise.all(["main.zip","asset.zip"].map(async name => [name,await load(name)]))
+    Promise.all(["main.zip","snake.wasm"].map(async name => [name,await load(name)]))
   ])
   status.textContent="正在准备画面…"
   canvas.focus()
   frames.suspendInBackground(()=>window.miniaudio?.devices?.map(d=>d?.webaudio) || [])
   let fs
   await createApp({
-    canvas, arguments:["zipfile=/main.zip:/asset.zip"],
+    canvas, arguments:["cpath=/?.wasm","zipfile=/main.zip"],
     preRun:[m => {
       files.forEach(([name,data]) => m.FS.writeFile("/"+name,data))
       try {

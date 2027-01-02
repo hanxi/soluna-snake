@@ -31,21 +31,7 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     images[key]=item
     return item.getContext("2d")
   }
-  const art=fs.readdir("art")
-  await Promise.all(art.filter(name=>name.endsWith(".png")).map(async name=>{
-    const path="art/"+name
-    const url=URL.createObjectURL(new Blob([fs.readFile(path)],{type:"image/png"}))
-    const image=new Image()
-    try {
-      await new Promise((resolve,reject)=>{
-        image.onload=resolve
-        image.onerror=()=>reject(Error("无法加载 "+name))
-        image.src=url
-      })
-      surface(path,image.width,image.height).drawImage(image,0,0)
-    } finally { URL.revokeObjectURL(url) }
-  }))
-  // The vector originals were rasterized at 3x for the large title art.
+  // Some VG canvases use 3x design coordinates for the large title art.
   // Prefilter them once for small heads and markings. Bilinear sampling
   // from the full image would lose the eye glints on a phone.
   const small=Object.create(null)
@@ -56,9 +42,6 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     target.drawImage(source,0,0,target.canvas.width,target.canvas.height)
     small[path]={image:target.canvas,factor}
   }
-  for (const key of ["face","blink","tongue","scarf","lagoon","spots"]) downsample("art/"+key+".png",3)
-  for (const key of ["wordmark","online","offline","home","github","score"]) downsample("art/"+key+".png",2)
-  for (let i=0;i<=9;i++) downsample("art/"+i+".png",2)
   let audio
   function unlock() {
     try {
@@ -96,7 +79,7 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
   // These sprites are axis-aligned and have a fixed set of sizes. On a
   // large canvas, filter them once at display size, then copy 1:1. Keep
   // moving heads, rotated details and pulsing fruit on the smooth path.
-  const fixed=new Set(["orange","pear","grapes","@well","@pad","@padShadow","art/score.png","art/button.png"])
+  const fixed=new Set(["food/orange","food/pear","food/grapes","well","pad","padShadow","score","button"])
   let cache,transform
   function stamp(key,img,x,y,k) {
     const id=key+k
@@ -116,20 +99,7 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
     ctx.restore()
   }
   module.canvasGame={
-    images,
-    texture(key,bytes,w,h) {
-      // The pearl textures are solid discs. Keep their exact layer colors.
-      const silk=/^@silk(\d+)_/.exec(key)
-      if (silk) {
-        const colors=skins[silk[1]] ||= []
-        colors.push("rgb("+bytes.subarray(0,3).join(",")+")")
-        return
-      }
-      const target=surface(key,w,h)
-      const data=target.createImageData(w,h)
-      data.data.set(bytes)
-      target.putImageData(data,0,0)
-    },
+    ...vectorCache(surface,skins),
     trail(points,id) {
       // Reduce other snakes first, retaining the rim and the highlight.
       const reduced=pacing.mode!=="menu" && (quality<1 || pacing.quality==="low")
@@ -256,13 +226,16 @@ export async function play(canvas, status, create, wasmBinary, pacing) {
   }
   resize()
   if (!module._boot(width,height)) throw Error("游戏启动失败，请在系统浏览器打开")
+  for (const key of ["face","blink","tongue","scarf","lagoon","spots"]) downsample(key,3)
+  for (const key of ["wordmark","mode","online","offline","home","github","score"]) downsample(key,2)
+  for (let i=0;i<=9;i++) downsample(String(i),2)
   // Scale the fruit, shadow and glow together, including the pulse.
   for (const key of ["orange","pear","grapes","berry"]) {
-    const target=surface(key,80,80)
-    if (key==="grapes" || key==="berry") target.drawImage(images["@halo"],0,0)
-    target.drawImage(images["art/fruitShade.png"],6,6)
-    target.drawImage(images["art/"+key+".png"],6,4)
-    downsample(key,2)
+    const target=surface("food/"+key,80,80)
+    if (key==="grapes" || key==="berry") target.drawImage(images.halo,0,0)
+    target.drawImage(images.fruitShade,6,6)
+    target.drawImage(images[key],6,4)
+    downsample("food/"+key,2)
   }
   window.addEventListener("resize",()=>{
     resize()
@@ -437,5 +410,54 @@ export function drawTrail(ctx,p,colors,stride=1,shade=shadows) {
       ctx.fill()
     }
     start=end+3
+  }
+}
+
+// Rasterize each VG part as a single nonzero path so adjacent triangles
+// have no internal AA seams. Canvas handles edge coverage at cache size.
+export function vectorCache(surface,skins) {
+  let ctx,paint,matrix
+  function rgba(c) {
+    return "rgba("+[(c>>>16)&255,(c>>>8)&255,c&255,(c>>>24)/255].join(",")+")"
+  }
+  return {
+    begin(name,w,h) {
+      ctx=surface(name,w,h)
+    },
+    skin(id,r,g,b) {
+      const colors=skins[id] || (skins[id]=[])
+      colors.push("rgb("+r+","+g+","+b+")")
+    },
+    gradient(radial,a,b,c,d,e,f) {
+      // VG maps pixels to a unit gradient. Canvas applies the inverse
+      // when painting the already constructed path.
+      const det=a*d-b*c
+      matrix=[d/det,-b/det,-c/det,a/det,(c*f-d*e)/det,(b*e-a*f)/det]
+      paint=radial ? ctx.createRadialGradient(0,0,0,0,0,1) : ctx.createLinearGradient(0,0,0,1)
+    },
+    stop(offset,color) {
+      paint.addColorStop(offset,rgba(color))
+    },
+    mesh(v,color) {
+      ctx.beginPath()
+      for (let i=0;i<v.byteLength;i+=24) {
+        ctx.moveTo(v.getFloat32(i,true),v.getFloat32(i+4,true))
+        ctx.lineTo(v.getFloat32(i+8,true),v.getFloat32(i+12,true))
+        ctx.lineTo(v.getFloat32(i+16,true),v.getFloat32(i+20,true))
+        ctx.closePath()
+      }
+      if (paint) {
+        ctx.save()
+        ctx.transform(...matrix)
+        ctx.globalAlpha=(color>>>24)/255
+        ctx.fillStyle=paint
+        ctx.fill()
+        ctx.restore()
+        paint=null
+      } else {
+        ctx.fillStyle=rgba(color)
+        ctx.fill()
+      }
+    }
   }
 }

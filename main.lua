@@ -36,9 +36,9 @@ local function toggle()
 end
 local fruits={"orange","pear","grapes","berry"}
 local names={
-    "bead","beadShade","fruitShade","face","blink","grin","wink","tongue","scarf","lagoon","spots",
+    "dot","well","pad","padShadow","direction","halo","bead","beadShade","fruitShade","face","blink","grin","wink","tongue","scarf","lagoon","spots",
     "globe","enemy","morsel","pointer",
-    "play","pause","retry","online","offline","nickname","home","button","github","score","joining","unavailable","wordmark",
+    "play","pause","retry","mode","online","offline","nickname","home","button","github","score","joining","unavailable","wordmark",
 }
 for _,name in ipairs(fruits) do names[#names+1]=name end
 if endpoint then
@@ -52,114 +52,11 @@ if endpoint then
     end
 end
 for i=0,9 do names[#names+1]=tostring(i) end
-local image=require "soluna.image"
-local padded={}
-local assets={}
-local small={}
-for i,n in ipairs(names) do
-    local path="art/"..n..".png"
-    assets[i]={name=n,filename=path,x=-0.5,y=-0.5}
+if not args.canvas then
+    names[#names+1]="shadow"
+    if ui then names[#names+1]="corner" end
 end
--- The atlas uses bilinear sampling without mipmaps. Filter the 3x artwork
--- once before packing it, so the small eyes and markings don't shimmer.
-if not args.trail and image.resize then
-    local function downsample(name,factor)
-        local data,w,h=image.load(assert(file.load("art/"..name..".png")))
-        data,w,h=image.resize(data,w,h,1/factor)
-        local id="small_"..name
-        small[name]={id=id,factor=factor}
-        padded[#padded+1]={filename="@"..id,content=data,w=w,h=h}
-        assets[#assets+1]={name=id,filename="@"..id,x=-.5,y=-.5}
-    end
-    for _,n in ipairs{"face","blink","tongue","scarf","lagoon","spots"} do downsample(n,3) end
-    for _,n in ipairs{"wordmark","online","offline","home","github","score"} do downsample(n,2) end
-    for _,name in ipairs(fruits) do downsample(name,2) end
-    for i=0,9 do downsample(tostring(i),2) end
-end
--- Overlap low-opacity shadows along the centerline instead of stamping
--- full-strength bead shadows at half-cell intervals.
-if not args.trail then
-    local shade,w,h=image.load(assert(file.load("art/beadShade.png")))
-    local pixels={}
-    for i=1,#shade,4 do
-        pixels[#pixels+1]=string.char(52,72,109,math.floor(shade:byte(i+3)*.26+.5))
-    end
-    padded[#padded+1]={filename="@shadow",content=table.concat(pixels),w=w,h=h}
-    assets[#assets+1]={name="shadow",filename="@shadow",x=-.5,y=-.5}
-end
--- Flat annular thumb pad. Leave the middle transparent so the well
--- remains stationary while the rim and its cast shadow move together.
-local function texture(name,size,pixel)
-    local rows={}
-    for y=1,size do
-        local row={}
-        for x=1,size do
-            row[x]=pixel(x-(size+1)/2,y-(size+1)/2)
-        end
-        rows[y]=table.concat(row)
-    end
-    padded[#padded+1]={filename="@"..name,content=table.concat(rows),w=size,h=size}
-    assets[#assets+1]={name=name,filename="@"..name,x=-.5,y=-.5}
-end
-local function byte(x)
-    return math.min(255,math.max(0,math.floor(x+.5)))
-end
--- All pearl layers share one alpha mask. Canvas only needs their colors.
-local skins,smallSkins={},{}
-local silkMask,mw,mh
-if not args.trail then
-    silkMask,mw,mh=image.load(assert(file.load("art/silk.png")))
-end
-local function pearls(list,prefix,mask,w,h)
-    -- Preserve the sampling margin when the atlas trims transparency.
-    if mask then mask=mask:sub(1,3).."\1"..mask:sub(5,-2).."\1" end
-    for id,palette in ipairs(appearance.palette) do
-        local skin={}
-        list[id]=skin
-        for layer=0,12,id==1 and 1 or 2 do
-            local name=prefix..id.."_"..layer
-            local rgb=appearance.color(palette,layer/12)
-            local content=mask and mask:gsub("...(.)",function(alpha) return rgb..alpha end) or rgb.."\255"
-            padded[#padded+1]={filename="@"..name,content=content,w=w or 1,h=h or 1}
-            assets[#assets+1]={name=name,filename="@"..name,x=-.5,y=-.5}
-            skin[#skin+1]=name
-        end
-    end
-end
-pearls(skins,"silk",silkMask,mw,mh)
-if silkMask and image.resize then pearls(smallSkins,"fine",image.resize(silkMask,mw,mh,.5)) end
-texture("halo",80,function(x,y)
-    local fade=math.max(0,1-math.sqrt(x*x+y*y)/40)
-    return string.char(255,154,74,byte(150*fade*fade))
-end)
-texture("padShadow",224,function(x,y)
-    local d=math.sqrt((x-7)^2+(y-10)^2)
-    local a=108*math.exp(-.5*((d-59)/13)^2)
-    return string.char(49,67,102,byte(a))
-end)
-texture("pad",156,function(x,y)
-    local r=math.sqrt(x*x+y*y)
-    local edge=math.min(73-r,r-46)
-    local light=-(x*.6+y*.8)/73
-    local bevel=light*(r>59 and 32 or -32)*math.exp(-math.abs(edge)/1.4)
-    local tint=light*13+bevel
-    return string.char(byte(230+tint),byte(235+tint),byte(244+tint),byte(255*(edge+.5)))
-end)
-texture("direction",24,function(x,y)
-    local edge=math.min(x+6.5,7.5-x-1.42*math.abs(y))
-    return string.char(255,122,72,byte(255*(edge+.5)))
-end)
-texture("well",256,function(x,y)
-    local r=math.sqrt(x*x+y*y)
-    local light=(x+y)*.12
-    local v=light*math.exp(-math.abs(115-r)/9)
-    return string.char(byte(211+v),byte(220+v),byte(234+v),byte(215*(116-r)))
-end)
-texture("dot",8,function(x,y)
-    return string.char(132,153,186,byte(100*(3-math.sqrt(x*x+y*y))))
-end)
-soluna.preload(padded)
-local sprites=soluna.load_sprites(assets)
+local draw,skins,prepare=require("client.vector")(names,batch,args.canvas)
 local scale,width,height,cx,cy,padY
 function cb.window_resize(w,h)
     if w<=0 or h<=0 then return end
@@ -349,19 +246,6 @@ function cb.mouse_button(b,state)
     if state==1 then cb.touch_begin(mx,my) else cb.touch_end() end
 end
 
-local draw=args.draw or function(n,x,y,s)
-    local alt=small[n]
-    if alt and (alt.factor==3 and not choosing and scale<=1.25 or alt.factor==2 and (s or 1)*scale<.65) then
-        n,s=alt.id,(s or 1)*alt.factor
-    end
-    if not s or s==1 then
-        batch:add(sprites[n],x,y)
-    else
-        batch:layer(s,x,y)
-        batch:add(sprites[n])
-        batch:layer()
-    end
-end
 local iconScale={home=.8,toggle=1.75,github=.88}
 local function button(action,icon,x,y)
     local down=pressed==action
@@ -418,7 +302,7 @@ local function snake(s,h,id,t)
         end
     end
     if count==0 then return end
-    local skinID=skins[id] and id or 2+(id-2)%(#skins-1)
+    local skinID=appearance.palette[id] and id or 2+(id-2)%(#appearance.palette-1)
     if s.role and s.role>1 then skinID=appearance.roleSkin[s.role] end
     local mole=s.role==9 and (s.passive or 0)>0
     if mole then skinID=5 end
@@ -432,16 +316,15 @@ local function snake(s,h,id,t)
     elseif args.trail then
         args.trail(samples,count,skinID)
     else
-        local fine=not choosing and scale<=1.4 and smallSkins[skinID]
-        local skin=fine or skins[skinID]
+        local skin=skins[skinID]
         for j=1,#skin do
             -- Sample every point on the player's outer rim, including the
             -- narrow tip where two-step spacing leaves visible scallops.
             local stride=choosing and 3 or (skinID==1 and j==1) and 1 or 2
             local k=(j-1)/(#skin-1)
             k=k*(.5+.5*k)
-            local layerName=skin[j]
-            local layerScale=(1-.67*k)/(fine and 16 or 32)
+            local disk,pivot=skin[j],skins.pivot
+            local layerScale=(1-.67*k)/32
             local flat=false
             for i=1,count,stride do
                 local p=samples[i]
@@ -452,11 +335,13 @@ local function snake(s,h,id,t)
                         flat=true
                         batch:layer(20*layerScale,h.x-5.2*k,h.y-8.8*k)
                     end
-                    batch:add(sprites[layerName],(p.x-h.x)/(20*layerScale),(p.y-h.y)/(20*layerScale))
+                    batch:add(disk,(p.x-h.x)/(20*layerScale)-pivot,(p.y-h.y)/(20*layerScale)-pivot)
                 else
                     if flat then batch:layer() flat=false end
                     local offset=p.r*k
-                    draw(layerName,p.x-offset*.26,p.y-offset*.44,p.r*layerScale)
+                    batch:layer(p.r*layerScale,p.x-offset*.26,p.y-offset*.44)
+                    batch:add(disk,-pivot,-pivot)
+                    batch:layer()
                 end
             end
             if flat then batch:layer() end
@@ -526,6 +411,7 @@ local function updateActivity()
 end
 
 function cb.frame()
+    if prepare then prepare(batch) prepare=nil end
     local now=task.counter()
     local elapsed=math.max(0,now-last)
     local dt=math.min(.1,elapsed)
@@ -600,7 +486,7 @@ function cb.frame()
     if dragging and sx*sx+sy*sy>100 then
         local a=math.atan(sy,sx)
         batch:layer(1,a,cx+128*math.cos(a),padY+128*math.sin(a))
-        batch:add(sprites.direction)
+        draw("direction",0,0)
         batch:layer()
     end
     if g~=offline then

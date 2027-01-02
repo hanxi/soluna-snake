@@ -68,7 +68,9 @@ function M.draw(batch,draw,snake,w,h,t,online,failed,pressed,scale)
     if online then online.field(batch,draw,t,k*scale,w*scale/2,h*scale/2) end
     local function mode(name,top)
         local down=pressed==name
-        draw(name,0,top+(down and 4 or 0),down and .48 or .5)
+        local y,s=top+(down and 4 or 0),down and .48 or .5
+        draw("mode",0,y,s)
+        draw(name,0,y,s)
     end
     if online then mode("online",118) end
     mode("offline",online and 254 or 100)

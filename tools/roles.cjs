@@ -1,5 +1,4 @@
-// Original Pebble artwork, in logical pixels. Run with @resvg/resvg-js 2.6.2.
-const {Resvg}=require("@resvg/resvg-js")
+// Vector source for tools/art.sh. Intermediates stay in the build directory.
 const {writeFileSync}=require("node:fs")
 const pair=f=>[-1,1].map(f).join("")
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join("")
@@ -7,7 +6,7 @@ const path=(d,fill,stroke="none",width=1)=>`<path d="${d}" fill="${fill}" stroke
 const circle=(x,y,r,fill,stroke="none",width=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`
 const group=(transform,body)=>`<g transform="${transform}">${body}</g>`
 const line=(d,color="#415979",w=3)=>path(d,"none",color,w)
-const gradient=(name,a,b)=>`<linearGradient id="${name}" x2=".24" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
+const gradient=(name,a,b)=>`<linearGradient id="${name}" x2="24%" y2="100%"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
 function sprite(name,size,body,dpi=3) {
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${size*dpi}" height="${size*dpi}" viewBox="${-size/2} ${-size/2} ${size} ${size}" stroke-linejoin="round" stroke-linecap="round">
   <defs>
@@ -17,10 +16,10 @@ function sprite(name,size,body,dpi=3) {
     ${gradient("steel","#758bb1","#203a62")}
     ${gradient("ice","#ffffff","#98e2ff")}
     ${gradient("violet","#dfb2ff","#7546f5")}
-    <radialGradient id="sea" cx=".32" cy=".23" r=".81"><stop stop-color="#a1eee9"/><stop offset=".35" stop-color="#62c5d2"/><stop offset=".85" stop-color="#3d8eaf"/><stop offset="1" stop-color="#285781"/></radialGradient>
-    <radialGradient id="glass" cx=".35" cy=".25" r=".82"><stop stop-color="white" stop-opacity=".6"/><stop offset=".48" stop-color="#bbf7ff" stop-opacity=".1"/><stop offset="1" stop-color="#85b0dc" stop-opacity=".65"/></radialGradient>
+    <radialGradient id="sea" cx="32%" cy="23%" r="81%"><stop stop-color="#a1eee9"/><stop offset=".35" stop-color="#62c5d2"/><stop offset=".85" stop-color="#3d8eaf"/><stop offset="1" stop-color="#285781"/></radialGradient>
+    <radialGradient id="glass" cx="35%" cy="25%" r="82%"><stop stop-color="white" stop-opacity=".6"/><stop offset=".48" stop-color="#bbf7ff" stop-opacity=".1"/><stop offset="1" stop-color="#85b0dc" stop-opacity=".65"/></radialGradient>
   </defs>${body}</svg>`
-  writeFileSync("art/"+name+".png",new Resvg(svg).render().asPng())
+  writeFileSync(process.argv[2]+"/"+name+".svg",svg)
 }
 const gold="url(#gold)",hot="url(#hot)",mint="url(#mint)",steel="url(#steel)",ice="url(#ice)",violet="url(#violet)"
 const star=path("M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10","#fff")
@@ -37,7 +36,6 @@ sprite("padIcon",56,path("M-14 -13 Q-20 -11 -22 10 Q-20 21 -12 13 L-7 8 H7 L12 1
 sprite("vs",56,pair(side=>group("scale("+side+" 1)",path("M-22 11 L10 -19 L20 -20 L18 -10 L-13 19 Z","white","#de522b",2)+line("M-18 1 L-3 16","#ffd36d",5)+line("M-14 12 L-21 19","#ffecaa",5))))
 sprite("classic",56,circle(0,0,19,"none","#1e9eab",3.4)+line("M-19 0 H19 M0 -19 C-13 -10 -13 10 0 19 C13 10 13 -10 0 -19","#1e9eab",3.4))
 sprite("boost",56,path("M3 -23 L-17 3 H-3 L-8 22 L17 -6 H4 L11 -23Z",gold,"#de8523",2.5))
-sprite("shield",72,path("M0 -31 Q10 -23 26 -22 V-6 Q26 17 0 31 Q-26 17 -26 -6 V-22 Q-10 -23 0 -31Z","#55dcd5","white",3)+line("M-11 -1 L-3 7 13 -10","white",6))
 const snow=repeat(6,i=>group("rotate("+(60*i)+")",line("M0 0 V-19 M-5 -14 L0 -9 5 -14","#2c99cf",3)))
 const fire=path("M-15 12 C-23 -4 -4 -9 -7 -23 C0 -21 7 -15 7 -7 L12 -12 C26 7 12 21 0 21 Q-11 21 -15 12Z",hot,"#dc4a27",2)+path("M-8 13 Q-10 4 1 -5 Q2 4 7 6 Q13 19 0 19 Q-6 19 -8 13",gold)
 const bomb=line("M6 -9 L8 -16 Q10 -24 17 -17","#d27522",3)+path("M-1 -11 L2 -19 L13 -15 L10 -6Z",steel)+circle(-2,3,16,steel,"#21354f",2)+line("M-12 1 Q-11 -5 -5 -6","#adc8e7",3)+group("translate(17 -16) scale(.8)",star.replace("#fff","#ffab37"))

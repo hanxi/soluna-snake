@@ -1,10 +1,22 @@
 import assert from "node:assert/strict"
 import fs from "node:fs"
 import path from "node:path"
+import {execFileSync} from "node:child_process"
 import vm from "node:vm"
 
 const dir=path.resolve(process.argv[2])
 const read=file=>fs.readFileSync(path.join(dir,file),"utf8")
+const files=execFileSync("unzip",["-Z1",path.join(dir,"main.zip")],{encoding:"utf8"}).split("\n")
+assert.ok(files.includes("art/paths.lua") && files.includes("art/shapes.lua"))
+assert.ok(!files.some(file=>/\.(png|svg)$/i.test(file)))
+// libtess2 uses setjmp. A generic MAIN_MODULE=2 build can omit its exception tag.
+const wasm=file=>new WebAssembly.Module(fs.readFileSync(path.join(dir,file)))
+const symbols=WebAssembly.Module.exports(wasm("soluna.wasm"))
+for (const symbol of WebAssembly.Module.imports(wasm("snake.wasm"))) {
+  if (symbol.kind!=="tag") continue
+  assert.ok(symbols.some(s=>s.kind==="tag" && s.name===symbol.name),"missing "+symbol.name)
+}
+assert.ok(read("soluna.js").includes("HEAPU32).subarray(dynamicOffsetsPtr>>2"))
 const manifest=JSON.parse(read("manifest.webmanifest"))
 for (const icon of manifest.icons) {
   const data=fs.readFileSync(path.join(dir,icon.src))
@@ -42,7 +54,8 @@ await events.activate({waitUntil})
 let version
 events.message({data:"revision",source:{postMessage:m=>{version=m.pebbleRevision}}})
 assert.ok(read("index.html").includes("?v="+version))
-assert.equal(cache.has(scope+"snake_net.wasm?v="+version),read("index.html").includes("snake_net.wasm"))
+assert.ok(cache.has(scope+"snake.wasm?v="+version))
+assert.ok(read("index.html").includes("snake.wasm"))
 async function get(url,mode) {
   let response
   events.fetch({request:{method:"GET",url:scope+url,mode},respondWith:p=>{response=p}})

@@ -1,13 +1,10 @@
-// Original sprite artwork. Regenerate with Node and @resvg/resvg-js 2.6.2.
-// Coordinates are world pixels, nose pointing right. Ship the small raster
-// sprites so both renderers can draw the same face without per-frame paths.
-const {Resvg}=require("@resvg/resvg-js")
+// Vector source for tools/art.sh. Intermediates stay in the build directory.
 const {writeFileSync}=require("node:fs")
 
 function sprite(name,w,h,art) {
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${3*w}" height="${3*h}"
     viewBox="${-w/2} ${-h/2} ${w} ${h}" stroke-linejoin="round" stroke-linecap="round">${art}</svg>`
-  writeFileSync("art/"+name+".png",new Resvg(svg).render().asPng())
+  writeFileSync(process.argv[2]+"/"+name+".svg",svg)
 }
 
 function pair(draw) {
@@ -16,11 +13,11 @@ function pair(draw) {
 
 const gradients=`
   <defs>
-    <linearGradient id="iris" x2="0" y2="1">
+    <linearGradient id="iris" x2="0%" y2="100%">
       <stop stop-color="#223553"/><stop offset=".56" stop-color="#12223e"/>
       <stop offset="1" stop-color="#356786"/>
     </linearGradient>
-    <linearGradient id="rim" x2="0" y2="1">
+    <linearGradient id="rim" x2="0%" y2="100%">
       <stop stop-color="white"/><stop offset="1" stop-color="#eafaff"/>
     </linearGradient>
   </defs>`
@@ -66,7 +63,7 @@ sprite("tongue",22,14,`
 
 sprite("scarf",34,48,`
   <defs>
-    <linearGradient id="silk" x2="0" y2="1">
+    <linearGradient id="silk" x2="0%" y2="100%">
       <stop stop-color="#ed5428"/><stop offset=".23" stop-color="#ffad47"/>
       <stop offset=".48" stop-color="#ff8738"/><stop offset="1" stop-color="#e04830"/>
     </linearGradient>
@@ -79,7 +76,7 @@ sprite("scarf",34,48,`
 
 sprite("lagoon",32,26,`
   <defs>
-    <linearGradient id="blue" x1=".25" y1="0" x2=".6" y2="1">
+    <linearGradient id="blue" x1="25%" y1="0%" x2="60%" y2="100%">
       <stop stop-color="#77e8da"/><stop offset="1" stop-color="#259ebb"/>
     </linearGradient>
   </defs>

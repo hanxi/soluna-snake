@@ -2,32 +2,31 @@ set -euo pipefail
 out="$RUNNER_TEMP/dist"
 mkdir -p "$out"
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-files=(main.game main.lua game.lua shared/rules.lua shared/catalog.lua client/globe.lua art/globe.png)
+files=(main.game main.lua game.lua shared/rules.lua shared/catalog.lua client/globe.lua client/vector.lua client/gradient.lua client/material/gradient.lua
+    art/paths.lua art/shapes.lua lib/arm64-v8a/libsnake.so lib/x86_64/libsnake.so)
 if [[ -n "$SNAKE_WS" ]]; then
-    files+=(endpoint.txt snake.spb client/online.lua client/account.lua client/lobby.lua client/hud.lua art/coin.png)
+    files+=(endpoint.txt snake.spb client/online.lua client/account.lua client/lobby.lua client/hud.lua)
 fi
 for file in "${files[@]}"; do
     unzip -p "$APK" "$file" | cmp - "engine/test/android/sample/package/$file"
 done
 cp "$APK" "$out/soluna-snake-android.apk"
 
-if [[ -n "$SNAKE_WS" ]]; then
-    export ENGINE="$PWD/engine"
-    source tools/deps.sh
-    sudo apt-get install -y g++-mingw-w64-x86-64
-    TARGET=windows CC=x86_64-w64-mingw32-gcc OUT="$RUNNER_TEMP/native" bash tools/extension.sh
-    OUT="$RUNNER_TEMP/native" bash tools/extension.sh
-    python3 -m pip install --target "$RUNNER_TEMP/zig" ziglang==0.14.1
-    printf '%s\n' '#!/bin/sh' 'exec "$RUNNER_TEMP/zig/ziglang/zig" cc -target aarch64-macos -Wno-error=implicit-function-declaration "$@"' > "$RUNNER_TEMP/maccc"
-    chmod +x "$RUNNER_TEMP/maccc"
-    TARGET=macos CC="$RUNNER_TEMP/maccc" OUT="$RUNNER_TEMP/mac" bash tools/extension.sh
-fi
+export ENGINE="$PWD/engine"
+source tools/deps.sh
+sudo apt-get install -y g++-mingw-w64-x86-64
+TARGET=windows CC=x86_64-w64-mingw32-gcc OUT="$RUNNER_TEMP/native" bash tools/extension.sh
+OUT="$RUNNER_TEMP/native" bash tools/extension.sh
+python3 -m pip install --target "$RUNNER_TEMP/zig" ziglang==0.14.1
+printf '%s\n' '#!/bin/sh' 'exec "$RUNNER_TEMP/zig/ziglang/zig" cc -target aarch64-macos -Wno-error=implicit-function-declaration "$@"' > "$RUNNER_TEMP/maccc"
+chmod +x "$RUNNER_TEMP/maccc"
+TARGET=macos CC="$RUNNER_TEMP/maccc" OUT="$RUNNER_TEMP/mac" bash tools/extension.sh
 bash .github/web.sh
 (cd "$RUNNER_TEMP/game" && zip -qr "$out/soluna-snake-web.zip" .)
 bash tools/wechat.sh
 node tests/wechat.cjs "$RUNNER_TEMP/wechat" ${SNAKE_WS:+online}
 (cd "$RUNNER_TEMP" && zip -qr "$out/soluna-snake-wechat.zip" wechat)
-zip -q "$out/soluna-snake-wechat.zip" web/icons/512.png
+(cd "$RUNNER_TEMP/game" && zip -q "$out/soluna-snake-wechat.zip" icons/512.png)
 mkdir "$RUNNER_TEMP/desktop"
 bash tools/assets.sh "$RUNNER_TEMP/native-package"
 (cd "$RUNNER_TEMP/native-package" && zip -qr "$RUNNER_TEMP/desktop/main.zip" .)
@@ -40,13 +39,11 @@ sha256sum -c engine.sha256
 for platform in windows-amd64 macos-arm64 linux-amd64; do
     dir="soluna-snake-$platform"
     cp -r desktop "$dir"
-    if [[ -n "$SNAKE_WS" ]]; then
-        case $platform in
-            windows-*) cp native/snake_net.dll "$dir/" ;;
-            linux-*) cp native/snake_net.so "$dir/" ;;
-            macos-*) cp mac/snake_net.so "$dir/snake_net.so" ;;
-        esac
-    fi
+    case $platform in
+        windows-*) cp native/snake.dll "$dir/" ;;
+        linux-*) cp native/snake.so "$dir/" ;;
+        macos-*) cp mac/snake.so "$dir/snake.so" ;;
+    esac
     if [[ $platform == windows-* ]]; then
         cp "soluna-$platform.exe" "$dir/Pebble.exe"
     else

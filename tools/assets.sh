@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 dest=$1
-mkdir -p "$dest/shared" "$dest/client"
-cp client/{menu,appearance,globe}.lua "$dest/client/"
-cp -r main.game main.lua game.lua art "$dest/"
+mkdir -p "$dest/shared" "$dest/client/material" "$dest/art"
+cp client/material/gradient.lua "$dest/client/material/"
+cp client/{menu,appearance,globe,vector,gradient}.lua "$dest/client/"
+cp main.game main.lua game.lua "$dest/"
+cp art/{paths.lua,shapes.lua,*.wav,sounds.dl,LICENSE.*} "$dest/art/"
+cp "3rd/soluna-vg/LICENSE" "$dest/art/LICENSE.soluna-vg"
+cp "3rd/soluna-vg/3rd/libtess2/LICENSE.txt" "$dest/art/LICENSE.libtess2"
 cp shared/{rules,nickname,catalog}.lua "$dest/shared/"
 if [[ -n ${SNAKE_WS:-} ]]; then
     [[ "$SNAKE_WS" =~ ^wss?://[a-zA-Z0-9.:-]+/ws/v2$ ]] || exit 1
@@ -16,7 +20,6 @@ if [[ -n ${SNAKE_WS:-} ]]; then
     cp -r client/fonts "$dest/client/"
     printf '%s' "$SNAKE_WS" > "$dest/endpoint.txt"
     LUA_PATH="$proto/?.lua;;" "${LUA:-lua}" tools/schema.lua "$dest/snake.spb"
-    printf '\nextlua_preload : snake_net\nextlua_entry : extlua_init\n' >> "$dest/main.game"
     if [[ ${TARGET:-linux} != web ]]; then
         cp "${CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}" "$dest/cacert.pem"
         cp 3rd/soluna-net/3rd/lsocket/doc/LICENSE "$dest/3rd/soluna-net/LICENSE.lsocket"

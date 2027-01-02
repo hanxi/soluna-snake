@@ -37,57 +37,37 @@ end
 local function strip(x,y,width,height,color)
     batch:add(quad.quad(width,height,color),x,y)
 end
--- Rasterize rounded corners in framebuffer pixels. Keep the straight middle
--- as one quad and mirror the corner coverage so translucent layers never overlap.
-local shapes,count={},0
-local function rounded(width,height,r,color)
-    local key=string.pack("<I4I4I4I4",width,height,r,color)
-    if shapes[key] then return shapes[key] end
-    if count>=128 then shapes,count={},0 end
-    local parts={}
-    local function add(x,y,w,h,c)
-        if w>0 and h>0 then
-            parts[#parts+1]={quad.quad(w,h,c),x,y}
-        end
-    end
-    add(0,r,width,height-2*r,color)
-    for y=0,r-1 do
-        local dy=r-y-.5
-        local bottom=height-1-y
-        local x=math.max(0,math.floor(r-math.sqrt((r+.5)^2-dy^2)))
-        while x<r do
-            local coverage=r+.5-math.sqrt((r-x-.5)^2+dy^2)
-            if coverage>=1 then break end
-            local alpha=math.floor((color>>24)*coverage+.5)
-            if alpha>0 then
-                local edge=(color&0xffffff)|(alpha<<24)
-                add(x,y,1,1,edge)
-                add(width-1-x,y,1,1,edge)
-                add(x,bottom,1,1,edge)
-                add(width-1-x,bottom,1,1,edge)
-            end
-            x=x+1
-        end
-        add(x,y,width-2*x,1,color)
-        add(x,bottom,width-2*x,1,color)
-    end
-    shapes[key],count=parts,count+1
-    return parts
+-- The target clips the VG disk to a 32x32 top-left quarter. Rotate the
+-- same alpha mask for all four corners. The three strips never overlap it,
+-- so translucent panels retain a uniform opacity at every UI scale.
+local function corner(x,y,r,angle,color)
+    batch:layer(r/32,angle,x,y)
+    draw("corner",16,16,1,color)
+    batch:layer()
 end
-
 function U.box(x,y,width,height,color,radius)
     local r=math.min(radius or 24,width/2,height/2)
     x,y=x-width/2,y-height/2
     if U.round then return U.round("",x,y,width,height,-math.floor(r),color,"") end
-    if r==0 then return strip(x,y,width,height,color) end
+    if r==0 then return strip(x,y,math.ceil(width),math.ceil(height),color) end
+    -- Keep the seams on the same grid. Soluna truncates layer scales to
+    -- fixed point, so cancel the group scale before rotating the mask.
     local s=pixelScale*k
     local pw=math.max(1,math.floor(width*s+.5))
     local ph=math.max(1,math.floor(height*s+.5))
-    local pr=math.min(math.floor(r*s+.5),pw//2,ph//2)
-    local parts=rounded(pw,ph,pr,color)
-    -- Cancel the outer scale, allowing for Soluna's fixed-point truncation.
-    batch:layer(1.0001/s,x,y)
-    for _,part in ipairs(parts) do batch:add(part[1],part[2],part[3]) end
+    r=math.min(math.floor(r*s+.5),pw//2,ph//2)
+    batch:layer(1.000001/s,x,y)
+    if ph>2*r then strip(0,r,pw,ph-2*r,color) end
+    if r>0 then
+        if pw>2*r then
+            strip(r,0,pw-2*r,r,color)
+            strip(r,ph-r,pw-2*r,r,color)
+        end
+        corner(0,0,r,0,color)
+        corner(pw,0,r,math.pi/2,color)
+        corner(pw,ph,r,math.pi,color)
+        corner(0,ph,r,-math.pi/2,color)
+    end
     batch:layer()
 end
 function U.text(value,x,y,width,size,color,align)

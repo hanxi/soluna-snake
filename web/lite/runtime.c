@@ -3,6 +3,10 @@
 #include <lua.h>
 #include <lauxlib.h>
 #include <lualib.h>
+#include <string.h>
+#include "shape_geo.h"
+
+int luaopen_vg(lua_State *);
 
 static lua_State *L;
 
@@ -15,7 +19,7 @@ EM_JS(void, draw_sprite, (const char *id, double x, double y, double k), {
     Module.canvasGame.sprite(UTF8ToString(id), x, y, k);
 })
 static int sprite(lua_State *s) {
-    draw_sprite(luaL_checkstring(s,1),lua_tonumber(s,2),lua_tonumber(s,3),lua_tonumber(s,4));
+    draw_sprite(luaL_checkstring(s,1),lua_tonumber(s,2),lua_tonumber(s,3),luaL_optnumber(s,4,1));
     return 0;
 }
 
@@ -82,29 +86,44 @@ static int panel(lua_State *s) {
     return 1;
 }
 
-static int texture(lua_State *s) {
-    const char *key=luaL_checkstring(s,1);
-    if (lua_gettop(s)==1) {
-        int w=EM_ASM_INT({return Module.canvasGame.images[UTF8ToString($0)].width;},key);
-        int h=EM_ASM_INT({return Module.canvasGame.images[UTF8ToString($0)].height;},key);
-        luaL_Buffer buf;
-        char *dst=luaL_buffinitsize(s,&buf,w*h*4);
-        EM_ASM({
-            const c=Module.canvasGame.images[UTF8ToString($0)];
-            HEAPU8.set(c.getContext('2d').getImageData(0,0,c.width,c.height).data,$1);
-        },key,dst);
-        luaL_pushresultsize(&buf,w*h*4);
-        lua_pushinteger(s,w);
-        lua_pushinteger(s,h);
-        return 3;
-    }
+static int begin(lua_State *s) {
+    EM_ASM({Module.canvasGame.begin(UTF8ToString($0),$1,$2);},
+        luaL_checkstring(s,1),(int)luaL_checkinteger(s,2),(int)luaL_checkinteger(s,3));
+    return 0;
+}
+
+static int skin(lua_State *s) {
+    size_t n;
+    const unsigned char *rgb=(const unsigned char *)luaL_checklstring(s,2,&n);
+    luaL_argcheck(s,n==3,2,"invalid RGB");
+    EM_ASM({Module.canvasGame.skin($0,$1,$2,$3);},(int)luaL_checkinteger(s,1),rgb[0],rgb[1],rgb[2]);
+    return 0;
+}
+
+static int gradient(lua_State *s) {
+    EM_ASM({Module.canvasGame.gradient($0,$1,$2,$3,$4,$5,$6);},
+        lua_toboolean(s,1),luaL_checknumber(s,2),luaL_checknumber(s,3),luaL_checknumber(s,4),
+        luaL_checknumber(s,5),luaL_checknumber(s,6),luaL_checknumber(s,7));
+    return 0;
+}
+
+static int stop(lua_State *s) {
+    EM_ASM({Module.canvasGame.stop($0,$1);},luaL_checknumber(s,1),(int)luaL_checkinteger(s,2));
+    return 0;
+}
+
+static int mesh(lua_State *s) {
     size_t len;
-    const char *rgba=luaL_checklstring(s,2,&len);
-    int w=luaL_checkinteger(s,3),h=luaL_checkinteger(s,4);
-    luaL_argcheck(s,len==(size_t)w*h*4,2,"invalid pixels");
-    EM_ASM({
-        Module.canvasGame.texture(UTF8ToString($0), HEAPU8.subarray($1,$1+$2),$3,$4);
-    },key,rgba,len,w,h);
+    const char *data=luaL_checklstring(s,1,&len);
+    struct shape_geo_header h;
+    luaL_argcheck(s,len>=sizeof(h),1,"missing VG header");
+    memcpy(&h,data,sizeof(h));
+    len-=sizeof(h);
+    luaL_argcheck(s,h.version==SHAPE_GEO_VERSION && h.format==SHAPE_GEO_POSITION &&
+        len%sizeof(struct shape_geo_position)==0 && len/sizeof(struct shape_geo_position)==h.count &&
+        h.count%3==0,1,"invalid VG positions");
+    EM_ASM({Module.canvasGame.mesh(new DataView(HEAPU8.buffer,$0,$1),$2);},
+        data+sizeof(h),len,(int)luaL_checkinteger(s,2));
     return 0;
 }
 
@@ -124,6 +143,8 @@ static int check(int status) {
 EMSCRIPTEN_KEEPALIVE int boot(int width,int height) {
     L=luaL_newstate();
     luaL_openlibs(L);
+    luaL_requiref(L,"ext.vg",luaopen_vg,0);
+    lua_pop(L,1);
 #ifdef ONLINE
     luaL_requiref(L,"sproto.core",luaopen_sproto_core,0);
     luaL_requiref(L,"soluna.netjs",luaopen_soluna_netjs,0);
@@ -131,7 +152,8 @@ EMSCRIPTEN_KEEPALIVE int boot(int width,int height) {
 #endif
     static const luaL_Reg methods[]={
         {"sprite",sprite},{"layer",layer},{"label",label},{"panel",panel},
-        {"texture",texture},{"action",action},{NULL,NULL}
+        {"begin",begin},{"mesh",mesh},{"skin",skin},{"gradient",gradient},{"stop",stop},
+        {"action",action},{NULL,NULL}
     };
     luaL_newlib(L,methods);
     lua_pushnil(L);

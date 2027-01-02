@@ -5,11 +5,19 @@ const path=require("node:path")
 const root=path.resolve(process.argv[2])
 const handlers={},sprites=new Set()
 let tick,error,connected=false,applied=false,sent=false
+let gradients=0,triangles=0
+const gradient=()=>({addColorStop(offset,color){
+  assert.ok(offset>=0 && offset<=1 && color.startsWith("rgba("))
+  gradients++
+}})
 const context=new Proxy({
+  createLinearGradient:gradient,createRadialGradient:gradient,
+  transform(...values){assert.ok(values.every(Number.isFinite))},
+  closePath(){triangles++},
   createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
-  drawImage:image=>sprites.add(image.src)
+  drawImage:image=>sprites.add(image.src||image.width+"x"+image.height)
 },{get:(obj,key)=>obj[key]||(()=>{})})
-const surface=()=>({getContext:()=>context})
+const surface=({width,height}={})=>({width,height,getContext:()=>context})
 global.WXWebAssembly={instantiate:(name,imports)=>WebAssembly.instantiate(fs.readFileSync(path.join(root,name)),imports)}
 global.requestAnimationFrame=callback=>{tick=callback}
 global.wx={
@@ -53,7 +61,7 @@ async function check() {
   }
   const online=process.argv[3]==="online"
   const wasm=fs.readFileSync(path.join(root,"soluna.wasm"))
-  const shared=["main.lua","game.lua","shared/rules.lua","client/menu.lua"]
+  const shared=["main.lua","game.lua","shared/rules.lua","client/menu.lua","client/vector.lua","art/shapes.lua","art/paths.lua"]
   if (online) shared.push("client/online.lua","client/lobby.lua","client/account.lua","client/routes.lua","client/hud.lua")
   for (const file of shared) {
     assert.ok(wasm.includes(fs.readFileSync(path.resolve(__dirname,"..",file))),file+" differs from source")
@@ -64,7 +72,10 @@ async function check() {
     for (let i=0;i<8&&!sent;i++) tick()
     assert.ok(sent,"expected a binary probe or login request")
   }
-  assert.ok(sprites.has(online?"art/padIcon.png":"art/offline.png"))
+  assert.ok(!fs.readdirSync(path.join(root,"art")).some(n=>/\.(png|svg)$/.test(n)))
+  assert.ok(gradients>0 && triangles>1000)
+  assert.ok(sprites.has(online?"168x168":"984x368")) // padIcon / offline
+  sprites.clear()
   const tap=(x,y)=>{
     const e={changedTouches:[{identifier:1,clientX:x,clientY:y}]}
     handlers.TouchStart(e)
@@ -72,7 +83,7 @@ async function check() {
     tick()
   }
   tap(online?303:200,444+(online?228:58))
-  assert.ok(sprites.has("art/home.png"))
+  assert.ok(sprites.has("96x96") && sprites.has("440x440")) // home and globe
   handlers.update()
   assert.equal(applied,false)
   handlers.Hide()

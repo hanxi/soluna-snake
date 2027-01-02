@@ -1,5 +1,5 @@
 const start=require("./host.js")
-const drawTrail=require("./trail.js")
+const {drawTrail,vectorCache}=require("./vectors.js")
 let mode,update,fs
 if (wx.getUpdateManager) {
   const manager=wx.getUpdateManager()
@@ -10,7 +10,7 @@ if (wx.getUpdateManager) {
 }
 start({
   background:"#e5eaf2",
-  images:require("./images.js"),
+  images:[],
   sounds:{tap:"art/tap.wav",bite:"art/bite.wav",burst:"art/burst.wav"},
   beforeBoot(files) {
     fs=files
@@ -31,20 +31,19 @@ start({
     if (mode==="menu" && update) update()
   },
   configure(bridge,ctx) {
-    const skins={},texture=bridge.texture
+    const skins={}
+    Object.assign(bridge,vectorCache((name,width,height)=>{
+      const image=wx.createOffscreenCanvas({type:"2d",width,height})
+      bridge.images[name]=image
+      return image.getContext("2d")
+    },skins))
     const sprite=bridge.sprite
     bridge.sprite=(key,x,y,k)=>{
-      if (!["orange","pear","grapes","berry"].includes(key)) return sprite(key,x,y,k)
-      if (key==="grapes" || key==="berry") sprite("@halo",x,y,k)
-      sprite("art/fruitShade.png",x,y,k)
-      sprite("art/"+key+".png",x,y-2*k,k)
-    }
-    bridge.texture=(key,bytes,w,h)=>{
-      const silk=/^@silk(\d+)_/.exec(key)
-      if (!silk) return texture(key,bytes,w,h)
-      const id=silk[1]
-      if (!skins[id]) skins[id]=[]
-      skins[id].push("rgb("+bytes.subarray(0,3).join(",")+")")
+      if (!key.startsWith("food/")) return sprite(key,x,y,k)
+      const name=key.slice(5)
+      if (name==="grapes" || name==="berry") sprite("halo",x,y,k)
+      sprite("fruitShade",x,y,k)
+      sprite(name,x,y-2*k,k)
     }
     bridge.trail=(points,id)=>drawTrail(ctx,points,skins[id],id===1?1:3)
   }
