@@ -5,7 +5,7 @@ const path=require("node:path")
 const root=path.resolve(process.argv[2])
 const handlers={},sprites=new Set()
 let tick,error,connected=false,applied=false,sent=false
-let gradients=0,triangles=0
+let gradients=0,triangles=0,corners=0
 const gradient=()=>({addColorStop(offset,color){
   assert.ok(offset>=0 && offset<=1 && color.startsWith("rgba("))
   gradients++
@@ -14,9 +14,13 @@ const context=new Proxy({
   createLinearGradient:gradient,createRadialGradient:gradient,
   transform(...values){assert.ok(values.every(Number.isFinite))},
   closePath(){triangles++},
+  arcTo(x1,y1,x2,y2,radius) {
+    assert.ok([x1,y1,x2,y2,radius].every(Number.isFinite) && radius>0)
+    corners++
+  },
   createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
   drawImage:image=>sprites.add(image.src||image.width+"x"+image.height)
-},{get:(obj,key)=>obj[key]||(()=>{})})
+},{get:(obj,key)=>key==="roundRect"?undefined:obj[key]||(()=>{})})
 const surface=({width,height}={})=>({width,height,getContext:()=>context})
 global.WXWebAssembly={instantiate:(name,imports)=>WebAssembly.instantiate(fs.readFileSync(path.join(root,name)),imports)}
 global.requestAnimationFrame=callback=>{tick=callback}
@@ -61,7 +65,8 @@ async function check() {
   }
   const online=process.argv[3]==="online"
   const wasm=fs.readFileSync(path.join(root,"soluna.wasm"))
-  const shared=["main.lua","game.lua","shared/rules.lua","client/menu.lua","client/vector.lua","art/shapes.lua","art/paths.lua","3rd/soluna-vg/vg/paint.lua"]
+  assert.ok(wasm.includes("soluna_canvas.lua"))
+  const shared=["web/lite/canvas.lua","main.lua","game.lua","shared/rules.lua","client/menu.lua","client/vector.lua","art/shapes.lua","art/paths.lua","3rd/soluna-vg/vg/paint.lua"]
   assert.ok(!wasm.includes(fs.readFileSync(path.resolve(__dirname,"../3rd/soluna-vg/vg/gradient.lua"))))
   if (online) shared.push("client/online.lua","client/lobby.lua","client/account.lua","client/routes.lua","client/hud.lua")
   for (const file of shared) {
@@ -83,6 +88,13 @@ async function check() {
     handlers.TouchStart(e)
     handlers.TouchEnd(e)
     tick()
+  }
+  if (online) {
+    // Before login a nickname change must reach Lua and show a rounded notification.
+    const before=corners
+    handlers.KeyboardConfirm({value:"小蛇"})
+    tick()
+    assert.ok(corners>before && (corners-before)%4===0,"expected rounded panels from the engine host")
   }
   tap(online?303:200,444+(online?228:58))
   assert.ok(sprites.has("96x96") && sprites.has("440x440")) // home and globe

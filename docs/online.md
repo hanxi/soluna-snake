@@ -167,7 +167,7 @@ node tests/browser.mjs
 
 ## 客户端构建
 
-[tools/deps.sh](../tools/deps.sh) 和 [Nightly](../.github/workflows/nightly.yml) 固定同一份 `hanxi/soluna` 源码，用于编译扩展及构建 WebGPU 和 Android 引擎。切换版本时请使用新的构建目录，已有引擎目录的提交号必须匹配。
+[tools/deps.sh](../tools/deps.sh) 和 [Nightly](../.github/workflows/nightly.yml) 固定同一份 `hanxi/soluna` 源码，用于编译扩展、WebGPU 和 Android 引擎，以及 Web 兼容版和微信小游戏共用的 Canvas 宿主。切换版本时请使用新的构建目录，已有引擎目录的提交号必须匹配。
 
 根目录 [make.lua](../make.lua) 设置 `lm.soluna_root`，从 [soluna-vg](https://github.com/hanxi/soluna-vg) 导入包含 libtess2 的 `soluna_vg_src`。原生和 WebGPU 额外链接 `soluna_vg_gradient_src`，着色器由 VG 的 LuaMake 规则生成。Web Canvas 和微信改用 `soluna_vg_canvas_src`。各平台用同一套 VG 源码，无需单独编译或分发 `vg.so`。[tools/extension.sh](../tools/extension.sh) 根据 `TARGET` 选择 LuaMake 目标、编译器和输出目录。
 
@@ -201,7 +201,7 @@ bash tools/assets.sh "$RUNNER_TEMP/assets"
 
 ### 其他平台
 
-- [Web 构建](../.github/web.sh)通过 [tools/web.lua](../tools/web.lua) 将当前的 `snake.wasm` 传给 Soluna 链接器，使主模块导出 VG 和 libtess2 所需的函数与异常标签。若出现 `__c_longjmp` 缺失，请[重新构建并部署整个 Web 目录](distribution.md#构建和部署-web)。
+- [Web 构建](../.github/web.sh)使用 [Soluna 的 LuaMake 参数](https://github.com/hanxi/soluna/blob/c1b2ef1c7651d6a16cf41ff26f07e2a2b079292b/src/platform/wasm/README.md#loading-a-side-module) `-wasm_side_module` 将 `snake.wasm` 作为主模块的链接依赖。Soluna 保留 VG 和 libtess2 所需的函数与异常标签，运行时再由 extlua 加载扩展。若出现 `__c_longjmp` 缺失，请[重新构建并部署整个 Web 目录](distribution.md#构建和部署-web)。
 - [微信小游戏](distribution.md#打包微信小游戏)与 Web Canvas 共用静态库和绘图代码。使用自己的引擎分支时，记得[初始化 VG 子模块](distribution.md#使用本地引擎)。
 - [Nightly](../.github/workflows/nightly.yml) 在 Linux 上用 MinGW-w64 构建 Windows x64、Zig 交叉编译 macOS ARM64、Android NDK 28 构建 arm64-v8a 和 x86_64。[打包脚本](../.github/package.sh)会核对 APK 中的 VG 模块、路径表和两个架构的扩展，还会逐个检查下载包是否夹带字体。
 

@@ -1,5 +1,4 @@
 const start=require("./host.js")
-const {drawTrail,vectorCache}=require("./vectors.js")
 let mode,update,fs
 if (wx.getUpdateManager) {
   const manager=wx.getUpdateManager()
@@ -30,7 +29,8 @@ start({
     mode=match[1]
     if (mode==="menu" && update) update()
   },
-  configure(bridge,ctx) {
+  configure(bridge,ctx,runtime) {
+    const {drawTrail,vectorCache}=runtime.snakeVectors
     const skins={}
     Object.assign(bridge,vectorCache((name,width,height)=>{
       const image=wx.createOffscreenCanvas({type:"2d",width,height})

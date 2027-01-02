@@ -15,20 +15,14 @@ OUT="$RUNNER_TEMP/check" TARGET=test bash tools/extension.sh
 OUT="$game" bash tools/extension.sh
 # Re-link the WebGPU host with the exact exports needed by VG and libtess2.
 (
-    script="$PWD/tools/web.lua"
     cd "$ENGINE"
     git submodule update --init --depth=1 --jobs=4
     luamake=${LUAMAKE:-"$ENGINE/bin/luamake-bin/bin/linux/luamake"}
     "$luamake" build -mode release -builddir build/host -j "${JOBS:-4}" lua
-    "$luamake" -f "$(realpath --relative-to=. "$script")" -snake_dir "$(realpath --relative-to=. "$game")" \
-        -mode release -compiler emcc -builddir build/web -j "${JOBS:-4}" soluna
+    "$luamake" -mode release -compiler emcc -builddir build/web \
+        -wasm_side_module "$(realpath --relative-to=. "$game/snake.wasm")" -j "${JOBS:-4}" soluna
     cp bin/emcc/release/soluna.{js,wasm} "$game/"
 )
-# Same WebGPU binding fixes as Soluna's release action for Emscripten 4.0.17.
-sed -i \
-    -e 's/setBindGroup(groupIndex,group,(growMemViews(),HEAPU32),dynamicOffsetsPtr>>2,dynamicOffsetCount)/setBindGroup(groupIndex,group,(growMemViews(),HEAPU32).subarray(dynamicOffsetsPtr>>2,(dynamicOffsetsPtr>>2)+dynamicOffsetCount))/g' \
-    -e 's/var group=WebGPU.getJsObject(groupPtr);if(dynamicOffsetCount==0)/var group=WebGPU.getJsObject(groupPtr);if(!group){return}if(dynamicOffsetCount==0)/g' "$game/soluna.js"
-printf '\nimport {requestFrame as requestAnimationFrame, pixelRatio as devicePixelRatio} from "./frames.js?v=%s"\n' "$revision" >> "$game/soluna.js"
 
 # Never inherit old textures or online-only files from a previous build.
 stage=$(mktemp -d "$RUNNER_TEMP/web-assets-XXXXXX")

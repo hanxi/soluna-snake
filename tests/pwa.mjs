@@ -13,6 +13,8 @@ assert.ok(!files.some(file=>/^client\/(fonts\/|material\/|gradient\.lua)/.test(f
 if (files.includes("endpoint.txt")) assert.ok(files.includes("client/systemfont.lua"))
 const liteWasm=fs.readFileSync(path.join(dir,"lite.wasm"))
 assert.ok(!liteWasm.includes("client/fonts/"))
+assert.ok(liteWasm.includes("soluna_canvas.lua"))
+assert.ok(liteWasm.includes(fs.readFileSync(new URL("../web/lite/canvas.lua",import.meta.url))))
 for (const file of ["vg/paint.lua","vg/gradient.lua","vg/material/gradient.lua"]) {
   assert.ok(files.includes(file),file+" missing from WebGPU package")
   const source=fs.readFileSync(new URL("../3rd/soluna-vg/"+file,import.meta.url))
@@ -25,7 +27,12 @@ for (const symbol of WebAssembly.Module.imports(wasm("snake.wasm"))) {
   if (symbol.kind!=="tag") continue
   assert.ok(symbols.some(s=>s.kind==="tag" && s.name===symbol.name),"missing "+symbol.name)
 }
-assert.ok(read("soluna.js").includes("HEAPU32).subarray(dynamicOffsetsPtr>>2"))
+// The page supplies the game policy. The engine has no game-specific imports.
+const engine=read("soluna.js")
+for (const callback of ["solunaRequestFrame","solunaGetPixelRatio"]) {
+  assert.ok(engine.includes(callback) && read("index.html").includes(callback),callback)
+}
+assert.ok(!engine.includes("frames.js"))
 const manifest=JSON.parse(read("manifest.webmanifest"))
 for (const icon of manifest.icons) {
   const data=fs.readFileSync(path.join(dir,icon.src))

@@ -56,7 +56,7 @@ art.sun = {
 [渐变接口](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/README.md#gradient-paints)支持线性和径向渐变，默认延展方式为 `pad`，还可选 `repeat` 或 `reflect`。将色标按位置从小到大排列，位置范围为 0 到 1。色标使用完整的 `0xAARRGGBB`，例如 `0x00ffffff` 表示透明白色。线性渐变的方向向量不能为零，径向渐变需要可逆的变换矩阵。
 
 - **桌面、Android 和 WebGPU** 使用带抗锯齿数据的网格，相同几何只上传一次。[VG 渐变模块](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/vg/gradient.lua)复用 [Soluna Playground](https://github.com/hanxi/soluna_playground) 的方案，每张离屏纹理最多放 8 个遮罩。色带占 3 行，[着色器](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/src/gradient.glsl)采样中间一行，避免非整数像素倍率下混入相邻颜色。水果等高频素材在首帧绘制后缓存，蛇身各层共用一张圆片遮罩。
-- **Web Canvas 和微信** 只传递三角形顶点坐标。[VG 的 Canvas 适配器](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/src/vg_canvas.c)从 WASM 内存读取网格，用反向变换还原渐变，在启动时将素材画到离屏画布。[游戏端](../web/lite/player.js)提供画布并按轨迹实时绘制蛇身。微信构建脚本从同一文件生成 `vectors.js`。
+- **Web Canvas 和微信** 只传递三角形顶点坐标。[VG 的 Canvas 适配器](https://github.com/hanxi/soluna-vg/blob/4802720dd458a5bf43d7172c995208bc7c203385/src/vg_canvas.c)从 WASM 内存读取网格，用反向变换还原渐变，在启动时将素材画到离屏画布。[游戏端绘图脚本](../web/lite/vectors.js)负责画布缓存和蛇身轨迹。[两端的构建脚本](../tools/canvas.sh)通过 `--pre-js` 将同一份脚本编入 Web 的 `lite.js` 和微信的 `soluna.js`。
 
 ## 检查网格与画面
 

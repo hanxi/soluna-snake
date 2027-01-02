@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: hanxi/soluna
-          ref: 1a257e7e050d5839d7a2a010d6ba00c30910300e
+          ref: c1b2ef1c7651d6a16cf41ff26f07e2a2b079292b
           path: engine
           persist-credentials: false
       - run: git submodule update --init --recursive 3rd/soluna-net 3rd/soluna-sproto

@@ -1,4 +1,4 @@
-// Shared by the Canvas host and the Soluna ES module. Never replace the
+// Shared by the Canvas host and Soluna display callbacks. Never replace the
 // browser's global frame scheduler or change the page's input coordinates.
 export const touch=globalThis.matchMedia?.("(pointer: coarse)").matches
 const knownQuality=value=>["auto","high","low"].includes(value)
@@ -47,7 +47,7 @@ export function setQuality(value) {
       history.replaceState(history.state,"",url)
     }
   } catch {}
-  // Both engines re-read the live DPR binding on a window resize.
+  // Both renderers query the current pixel ratio on resize.
   if (changed) window.dispatchEvent(new Event("resize"))
 }
 

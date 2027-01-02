@@ -28,6 +28,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/game"
 | WebGPU | `main.zip` 保存 Lua 脚本、VG 路径和材质配置。`soluna.js`、`soluna.wasm` 与包含 VG 和渐变着色器的 `snake.wasm` 配套构建。浏览器通过 OffscreenCanvas 提供系统字形。 |
 | Canvas | `lite.wasm` 静态链接 VG 与 Canvas 适配器，嵌入路径表和 `vg/paint.lua`。`lite.js` 和 `player.js` 负责启动、画布管理和系统文字绘制。 |
 
+[Soluna 的 WebAssembly 宿主](https://github.com/hanxi/soluna/blob/c1b2ef1c7651d6a16cf41ff26f07e2a2b079292b/src/platform/wasm/README.md)在链接时处理 WebGPU 的空绑定组和动态偏移。[网页入口](../web/index.html)通过 `createApp` 的 `solunaRequestFrame` 和 `solunaGetPixelRatio` 回调接入游戏的[帧率和画质设置](../web/frames.js)。构建脚本直接复制引擎生成的 `soluna.js` 和 `soluna.wasm`。
+
 两个渲染器都使用[系统字体](online.md#系统字体)。[PWA 测试](../tests/pwa.mjs)会检查字体文件和 VG 模块的打包范围。[Nightly 校验](../tests/packages.py)还会检查各平台的安装包和内层 `main.zip`。
 
 部署整个 `$RUNNER_TEMP/game` 目录，支持子目录。源码中的 `web/` 缺少构建产物。更新素材时，整套替换同一次构建的文件，只更新 `main.zip` 会让 Canvas 继续显示旧图。PWA 所需的 180、192、512 像素 PNG 安装图标由 [snake.svg](../web/icons/snake.svg) 在打包时生成，独立于游戏素材。
@@ -36,7 +38,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/game"
 
 ## 打包微信小游戏
 
-微信通过 WXWebAssembly 运行单线程 Lua。`soluna.wasm` 与 Web Canvas 共用 VG 的几何和渐变绘制模块，并嵌入路径表及 `vg/paint.lua`。`vectors.js` 提供画布接口和蛇身绘制，文字使用微信画布的系统字体。联机版还链接 sproto 和 soluna-net。各平台本机凭据独立。小游戏更新下载完成后在大厅应用。
+微信通过 WXWebAssembly 运行单线程 Lua，与 Web 兼容版共用 [Soluna Canvas 宿主](https://github.com/hanxi/soluna/blob/c1b2ef1c7651d6a16cf41ff26f07e2a2b079292b/canvas/README.md)。引擎负责 Lua 启动、事件分发、图层、矩形和系统文字。[游戏扩展](../web/lite/extension.c)注册 VG、皮肤和蛇身轨迹接口。[绘图脚本](../web/lite/vectors.js)随两端的 JS 模块一起编译。
+
+`soluna.wasm` 嵌入路径表和 `vg/paint.lua`。联机版还链接 sproto 和 soluna-net。各平台本机凭据独立。小游戏更新下载完成后在大厅应用。
 
 在 Linux x64 上准备 Emscripten 4.0.17、Git、Ninja、Python 3 和 Node.js 22。以下示例打包联机版，还需要 Lua 5.4 和 LPeg。在游戏仓库根目录执行，切换版本时使用新的输出目录。
 
@@ -49,16 +53,16 @@ bash tools/wechat.sh
 node tests/wechat.cjs "$RUNNER_TEMP/wechat" ${SNAKE_WS:+online}
 ```
 
-单机版可跳过网络子模块初始化，把设置地址的一行换成 `unset SNAKE_WS`，并改用 `dist/wx-solo`。最后一行会自动选择测试模式。[测试脚本](../tests/wechat.cjs)用 Node 模拟微信 API，运行编译后的 WASM，检查 VG 网格、渐变、单机入口和更新流程。联机测试只验证发包，不接入正式服务器。
+单机版可跳过网络子模块初始化，把设置地址的一行换成 `unset SNAKE_WS`，并改用 `dist/wx-solo`。最后一行会自动选择测试模式。[测试脚本](../tests/wechat.cjs)用 Node 模拟微信 API，运行编译后的 WASM，检查 VG 网格、渐变、单机入口和更新流程。联机测试还会模拟登录发包、中文昵称输入和登录前的圆角提示，不连接正式服务器。
 
-默认由 [tools/wechat.sh](../tools/wechat.sh) 拉取固定版本的 Soluna 并初始化 VG。若引擎没有微信目标，会使用游戏仓库的 [wechat/compile.sh](../wechat/compile.sh)、`host.js` 和 `socket.js`。Nightly 生成 `soluna-snake-wechat.zip`。
+[tools/wechat.sh](../tools/wechat.sh) 默认拉取固定版本的 Soluna 并初始化 VG。编译脚本、微信画布宿主和 WebSocket 适配由 [Soluna 微信目标](https://github.com/hanxi/soluna/blob/c1b2ef1c7651d6a16cf41ff26f07e2a2b079292b/wechat/README.md)提供。[小游戏入口](../wechat/game.js)负责游戏素材、游客存储和更新时机。Nightly 生成 `soluna-snake-wechat.zip`。
 
 ### 使用本地引擎
 
-显式设置 `ENGINE` 后，微信构建会跳过 `tools/deps.sh`。如要使用本地 Soluna 分支，先在游戏仓库运行下列命令，再执行上面的打包步骤。
+显式设置 `ENGINE` 后，微信构建会跳过 `tools/deps.sh`。本地分支需要同时提供 `canvas/compile.sh` 和 `wechat/compile.sh`。如已将该分支检出到相邻的 `soluna` 目录，先在游戏仓库运行下列命令，再执行上面的打包步骤。
 
 ```bash
-export ENGINE="$(cd ../soluna-wechat && pwd)"
+export ENGINE="$(cd ../soluna && pwd)"
 git -C "$ENGINE" submodule update --init 3rd/lua bin/luamake-bin
 git submodule update --init --recursive 3rd/soluna-vg
 ```

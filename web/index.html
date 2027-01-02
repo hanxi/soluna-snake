@@ -177,6 +177,8 @@ async function start() {
   frames.suspendInBackground(()=>window.miniaudio?.devices?.map(d=>d?.webaudio) || [])
   let fs
   await createApp({
+    solunaRequestFrame:frames.requestFrame,
+    solunaGetPixelRatio:()=>frames.pixelRatio,
     canvas, arguments:["cpath=/?.wasm","zipfile=/main.zip"],
     preRun:[m => {
       files.forEach(([name,data]) => m.FS.writeFile("/"+name,data))

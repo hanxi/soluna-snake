@@ -1,6 +1,12 @@
 // Simulate browser refreshes deterministically, including a high-refresh phone.
 import assert from "node:assert/strict"
-import {adaptiveScale,drawTrail} from "../web/lite/player.js"
+import {readFileSync} from "node:fs"
+import vm from "node:vm"
+import {adaptiveScale} from "../web/lite/player.js"
+
+const Module={}
+vm.runInNewContext(readFileSync(new URL("../web/lite/vectors.js",import.meta.url),"utf8"),{Module})
+const {drawTrail}=Module.snakeVectors
 
 globalThis.window=new EventTarget()
 globalThis.document=new EventTarget()
